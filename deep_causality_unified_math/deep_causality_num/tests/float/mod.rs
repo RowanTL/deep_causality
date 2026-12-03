@@ -27,3 +27,7 @@ mod float_64_tests;
 #[cfg(test)]
 #[cfg(not(miri))]
 mod fma_single_rounding_tests;
+
+#[cfg(test)]
+#[cfg(not(miri))]
+mod checked_ops_tests;

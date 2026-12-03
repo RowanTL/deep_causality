@@ -981,4 +981,96 @@ pub trait Float:
     /// assert!(f32::nan().copysign(1.0).is_nan());
     /// ```
     fn copysign(self, sign: Self) -> Self;
+
+    /// Adds two numbers, returning `None` if the result is not finite.
+    ///
+    /// This covers overflow to infinity as well as infinite or `NaN` operands.
+    /// Rounding is not reported.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use deep_causality_num::Float;
+    ///
+    /// assert_eq!(Float::checked_add(1.5_f64, 2.0), Some(3.5));
+    /// assert_eq!(Float::checked_add(f64::MAX, f64::MAX), None);
+    /// ```
+    #[inline]
+    fn checked_add(self, rhs: Self) -> Option<Self> {
+        let sum = self + rhs;
+        sum.is_finite().then_some(sum)
+    }
+
+    /// Subtracts `rhs` from `self`, returning `None` if the result is not finite.
+    ///
+    /// Rounding is not reported.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use deep_causality_num::Float;
+    ///
+    /// assert_eq!(Float::checked_sub(3.5_f64, 2.0), Some(1.5));
+    /// assert_eq!(Float::checked_sub(f64::MIN, f64::MAX), None);
+    /// ```
+    #[inline]
+    fn checked_sub(self, rhs: Self) -> Option<Self> {
+        let result = self - rhs;
+        result.is_finite().then_some(result)
+    }
+
+    /// Multiplies two numbers, returning `None` if the result is not finite.
+    ///
+    /// Rounding and underflow are not reported.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use deep_causality_num::Float;
+    ///
+    /// assert_eq!(Float::checked_mul(1.5_f64, 2.0), Some(3.0));
+    /// assert_eq!(Float::checked_mul(f64::MAX, 2.0), None);
+    /// ```
+    #[inline]
+    fn checked_mul(self, rhs: Self) -> Option<Self> {
+        let result = self * rhs;
+        result.is_finite().then_some(result)
+    }
+
+    /// Divides `self` by `rhs`, returning `None` if the result is not finite.
+    ///
+    /// A finite number divided by infinity is zero, which is returned as `Some`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use deep_causality_num::Float;
+    ///
+    /// assert_eq!(Float::checked_div(3.0_f64, 2.0), Some(1.5));
+    /// assert_eq!(Float::checked_div(1.0_f64, 0.0), None);
+    /// ```
+    #[inline]
+    fn checked_div(self, rhs: Self) -> Option<Self> {
+        let result = self / rhs;
+        result.is_finite().then_some(result)
+    }
+
+    /// Takes the remainder of `self` divided by `rhs`, returning `None` if the result is not finite.
+    ///
+    /// With an infinite `rhs` the types differ: `f32`, `f64` and `BFloat16` return `Some(self)`
+    /// for a finite `self`, while `Float106` returns `None` because its `%` yields `NaN`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use deep_causality_num::Float;
+    ///
+    /// assert_eq!(Float::checked_rem(7.0_f64, 4.0), Some(3.0));
+    /// assert_eq!(Float::checked_rem(1.0_f64, 0.0), None);
+    /// ```
+    #[inline]
+    fn checked_rem(self, rhs: Self) -> Option<Self> {
+        let result = self % rhs;
+        result.is_finite().then_some(result)
+    }
 }
