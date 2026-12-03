@@ -7,6 +7,77 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.4](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality_physics-v0.10.3...deep_causality_physics-v0.10.4) - 2026-11-26
+
+### Other
+
+- Updated all Rust and web dependencies to the latest version.
+
+## [0.10.3](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality_physics-v0.10.2...deep_causality_physics-v0.10.3) - 2026-10-09
+
+### Fixed
+
+- *(deep_causality_cfd)* anchor RAM-C II at its cited station and freestream
+- *(clippy)* clear clippy 1.99 lints in tests and one cfd example
+
+### Other
+
+- spell retropropulsion consistently
+
+## [0.10.2](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality_physics-v0.10.1...deep_causality_physics-v0.10.2) - 2026-09-29
+
+### Added
+
+- *(deep_causality_metric)* no-std builds on core alone; MetricError holds static messages
+
+### Other
+
+- link-check the core-level crates; README_NO_STD for 11 core crates
+
+## [0.10.1](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality_physics-v0.10.0...deep_causality_physics-v0.10.1) - 2026-09-29
+
+### Fixed
+
+- *(deep_causality_physics)* build under no_std; gate topology behind a feature ([#816](https://github.com/deepcausality-rs/deep_causality/pull/816))
+
+### Other
+
+- alloc-only check, std-only list, no_std port of algorithms
+
+## [0.10.0](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality_physics-v0.9.0...deep_causality_physics-v0.10.0) - 2026-09-23
+
+### Fixed
+
+- *(topology,physics)* gauge boundary edges, Hodge validation and build cost, grmhd guards
+- *(deep_causality_physics)* take the codifferential from the crate that owns it
+- *(deep_causality_physics)* Added missing core::error impl to PhysicsError for enable proper error propagation.
+
+### Other
+
+- align READMEs, rustdoc and example comments with the code
+- *(deep_causality_topology)* grade-0 Hodge star reads the vertex star
+- edit all READMEs for clarity, concision and correctness
+- *(deep_causality_physics)* Improved documentation
+- *(deep_causality_physics)* give the mhd kernels external reference values; correct a false docstring
+- *(deep_causality_physics)* review the quantities suite; drop a redundant assertion
+- *(deep_causality_physics)* pin every refusal's reason; finish the wrapper and fixture repairs
+- *(deep_causality_physics)* break the circular oracles and finish the wrapper delegation
+- *(deep_causality_physics)* pin the connection kernels; fix a panic in geodesic deviation
+- *(metric)* [**breaking**] remove the unqualified metric default
+- *(deep_causality_physics)* regenerated SBOM.
+- code formattng and linting
+- *(examples)* fold chronometric_examples into physics_examples
+
+## [0.9.0](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality_physics-v0.8.3...deep_causality_physics-v0.9.0) - 2026-09-15
+
+### Fixed
+
+- *(unified_math)* [**breaking**] replace From<f64> bounds with FromPrimitive, add software-scalar tensor ops
+
+### Other
+
+- *(unified_math)* [**breaking**] move the distributions from rand to stats
+
 ## [0.8.1](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality_physics-v0.8.0...deep_causality_physics-v0.8.1) - 2026-08-12
 
 ### Added

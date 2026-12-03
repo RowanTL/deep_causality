@@ -1,22 +1,35 @@
-load("@rules_rust//rust:defs.bzl", "rust_binary", "rust_doc", "rust_doc_test", "rust_library")
+load("@crates//:defs.bzl", "aliases", "all_crate_deps", "lint_config")
+load("@rules_rs//rs:rust_binary.bzl", "rust_binary")
+load("@rules_rs//rs:rust_library.bzl", "rust_library")
+load("@rules_rs//rs:rust_test.bzl", "rust_test")
+load("@rules_rust//rust:defs.bzl", "rust_doc", "rust_doc_test", "rust_test_suite")
 
 rust_library(
     name = "deep_causality_data_structures",
     srcs = glob([
         "src/**",
     ]),
+    aliases = aliases(),
+    crate_features = [
+        "alloc",
+        "std",
+    ],
     crate_root = "src/lib.rs",
+    lint_config = lint_config(),
     tags = [
         "data_structures",
     ],
     visibility = ["//visibility:public"],
-    deps = [
-    ],
+    deps = all_crate_deps(normal = True),
 )
 
 rust_doc(
     name = "doc",
     crate = ":deep_causality_data_structures",
+    crate_features = [
+        "alloc",
+        "std",
+    ],
     tags = ["doc"],
     visibility = ["//visibility:public"],
 )
@@ -24,6 +37,10 @@ rust_doc(
 rust_doc_test(
     name = "doc_test",
     crate = ":deep_causality_data_structures",
+    crate_features = [
+        "alloc",
+        "std",
+    ],
     tags = ["doc-test"],
     visibility = ["//visibility:public"],
 )
@@ -37,7 +54,11 @@ rust_binary(
     visibility = ["//visibility:public"],
     deps = [
         ":deep_causality_data_structures",
-    ],
+    ] + all_crate_deps(
+        normal = True,
+        # Cargo `[[example]]` targets link dev-dependencies.
+        normal_dev = True,
+    ),
 )
 
 rust_binary(
@@ -47,7 +68,11 @@ rust_binary(
     visibility = ["//visibility:public"],
     deps = [
         ":deep_causality_data_structures",
-    ],
+    ] + all_crate_deps(
+        normal = True,
+        # Cargo `[[example]]` targets link dev-dependencies.
+        normal_dev = True,
+    ),
 )
 
 rust_binary(
@@ -57,5 +82,68 @@ rust_binary(
     visibility = ["//visibility:public"],
     deps = [
         ":deep_causality_data_structures",
+    ] + all_crate_deps(
+        normal = True,
+        # Cargo `[[example]]` targets link dev-dependencies.
+        normal_dev = True,
+    ),
+)
+
+rust_test_suite(
+    name = "grid_type_tests",
+    srcs = glob([
+        "tests/grid_type/*_tests.rs",
+    ]),
+    tags = [
+        "unit-test",
     ],
+    visibility = ["//visibility:public"],
+    deps = [
+        # Crate to test
+        ":deep_causality_data_structures",
+    ] + all_crate_deps(
+        normal = True,
+        normal_dev = True,
+    ),
+)
+
+rust_test_suite(
+    name = "window_type_safe_tests",
+    srcs = glob([
+        "tests/window_type/storage_safe/*_tests.rs",
+    ]),
+    tags = [
+        "unit-test",
+    ],
+    visibility = ["//visibility:public"],
+    deps = [
+        # Crate to test
+        ":deep_causality_data_structures",
+    ] + all_crate_deps(
+        normal = True,
+        normal_dev = True,
+    ),
+)
+
+# The crate's own in-src `#[cfg(test)]` modules.
+#
+# They exercise private and `pub(crate)` items that the `tests/` tree cannot reach, so they stay
+# where they are; without this target they run under `cargo test` and **not** under
+# `bazel test //...`, which is the command this repository treats as authoritative
+# (`unified-math-next` task 5.19).
+rust_test(
+    name = "lib_unit_tests",
+    crate = ":deep_causality_data_structures",
+    crate_features = [
+        "alloc",
+        "std",
+    ],
+    tags = [
+        "unit-test",
+    ],
+    visibility = ["//visibility:public"],
+    deps = all_crate_deps(
+        normal = True,
+        normal_dev = True,
+    ),
 )

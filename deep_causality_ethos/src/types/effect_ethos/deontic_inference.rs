@@ -9,20 +9,17 @@ use ultragraph::GraphView;
 
 use crate::{DeonticError, EffectEthos, Teloid, TeloidID, TeloidTag, Verdict};
 use crate::{DeonticInferable, TeloidStorable};
-use deep_causality::{Context, ProposedAction};
-use deep_causality::{Datable, SpaceTemporal, Spatial, Symbolic, Temporal};
+use deep_causality::ProposedAction;
+use deep_causality_context::Context;
+use deep_causality_context::{Datable, SpaceTemporal, Spatial, Temporal};
 
 #[allow(clippy::type_complexity)]
-impl<D, S, T, ST, SYM, VS, VT> DeonticInferable<D, S, T, ST, SYM, VS, VT>
-    for EffectEthos<D, S, T, ST, SYM, VS, VT>
+impl<D, S, T, ST> DeonticInferable<D, S, T, ST> for EffectEthos<D, S, T, ST>
 where
     D: Datable + Clone,
-    S: Spatial<VS> + Clone,
-    T: Temporal<VT> + Clone,
-    ST: SpaceTemporal<VS, VT> + Clone,
-    SYM: Symbolic + Clone,
-    VS: Clone,
-    VT: Clone,
+    S: Spatial + Clone,
+    T: Temporal + Clone,
+    ST: SpaceTemporal + Clone,
 {
     /// Evaluates a proposed action against the established norms and beliefs within the `EffectEthos` system.
     ///
@@ -33,8 +30,10 @@ where
     ///    `ProposedAction` using a list of tags.
     /// 3. **Activation (Step 2)**: Filters the candidate `Teloid`s based on their activation predicates,
     ///    which determine if a `Teloid` is applicable in the given `Context`.
-    /// 4. **Belief Inference & Conflict Resolution (Steps 3 & 4)**: Resolves any conflicts among the
-    ///    active `Teloid`s to arrive at a final set of applicable norms.
+    /// 4. **Belief Inference & Conflict Resolution (Steps 3 & 4)**: Settles the active `Teloid`s
+    ///    and those they pass on by inheritance in the graph's topological order, removing each one a
+    ///    standing, higher-ranked norm defeats. The result depends only on the norms, their edges and
+    ///    which of them are active.
     /// 5. **Verdict Finding (Step 5)**: Derives a final `Verdict` based on the resolved norms.
     ///
     /// # Arguments
@@ -50,7 +49,7 @@ where
     fn evaluate_action(
         &self,
         action: &ProposedAction,
-        context: &Context<D, S, T, ST, SYM, VS, VT>,
+        context: &Context<D, S, T, ST>,
         tags: &[TeloidTag],
     ) -> Result<Verdict, DeonticError> {
         // Mitigation for Risk A2: Explicitly check if the graph is frozen.
@@ -81,10 +80,10 @@ where
         };
 
         // Mitigation for Risk P1: Create a local cache for this evaluation.
-        let mut teloid_cache: HashMap<TeloidID, &Teloid<D, S, T, ST, SYM, VS, VT>> = HashMap::new();
+        let mut teloid_cache: HashMap<TeloidID, &Teloid<D, S, T, ST>> = HashMap::new();
 
         // Step 2: Activation - Filter candidates by their activation predicate.
-        let active_teloids: Vec<&Teloid<D, S, T, ST, SYM, VS, VT>> = candidate_ids
+        let active_teloids: Vec<&Teloid<D, S, T, ST>> = candidate_ids
             .iter()
             .filter_map(|id| {
                 let teloid = self.teloid_store.get(id)?;
@@ -100,7 +99,7 @@ where
                             // An uncertain predicate MUST have parameters.
                             if let Some(params) = teloid.uncertain_parameter() {
                                 uncertain_bool
-                                    .probability_exceeds(
+                                    .probability_exceeds_from_entropy(
                                         params.threshold(),
                                         params.confidence(),
                                         params.epsilon(),
@@ -128,7 +127,7 @@ where
             return Err(DeonticError::InconclusiveVerdict);
         }
 
-        // Steps 3 & 4: Belief Inference and Conflict Resolution (combined in traversal)
+        // Steps 3 & 4: Belief Inference and Conflict Resolution, in topological order
         let final_norms = self.resolve_conflicts(&active_teloids)?;
 
         // Step 5: Verdict Finding

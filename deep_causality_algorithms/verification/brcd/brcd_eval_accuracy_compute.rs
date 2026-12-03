@@ -33,7 +33,8 @@ use deep_causality_algorithms::brcd::brcd_config::{BrcdConfig, ConfigStrategy};
 use deep_causality_algorithms::brcd::brcd_mapconfig::find_map_configs;
 use deep_causality_algorithms::brcd::brcd_run;
 use deep_causality_algorithms::dag_sampling::mec_size as poly_mec_size;
-use deep_causality_rand::{Distribution, Normal, Rng, Xoshiro256};
+use deep_causality_rand::{Distribution, Rng, Xoshiro256};
+use deep_causality_stats::Normal;
 use deep_causality_tensor::CausalTensor;
 use deep_causality_topology::MixedGraph;
 use std::time::Instant;
@@ -579,7 +580,7 @@ fn full_valid_configs(cpdag: &MixedGraph<()>, rc: usize) -> Option<usize> {
 fn mapprune_evals(cpdag: &MixedGraph<()>, rc: usize) -> usize {
     find_map_configs::<f64, (), _>(cpdag, &[rc], |g| {
         let aug = augmented_graph(g, &[rc])?;
-        Ok(poly_mec_size::<f64, ()>(&aug))
+        poly_mec_size::<f64, ()>(&aug)
     })
     .expect("finder")
     .evals

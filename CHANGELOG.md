@@ -7,6 +7,98 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.20.1](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality-v0.20.0...deep_causality-v0.20.1) - 2026-11-26
+
+### Other
+
+- Updated all Rust and web dependencies to the latest version.
+
+## [0.20.0](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality-v0.19.0...deep_causality-v0.20.0) - 2026-10-28
+
+### Added
+
+- *(ultragraph)* [**breaking**] keyed edges, dynamic traversal and the projection view
+- *(deep_causality)* size reasoning by index_bound, validate writers by presence
+
+## [0.19.0](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality-v0.18.2...deep_causality-v0.19.0) - 2026-10-09
+
+### Added
+
+- *(deep_causality)* [**breaking**] return the evaluated effect from CSM evaluation
+
+### Other
+
+- Fixed some docstrings.
+- *(deep_causality)* describe the Base aliases' context as classical
+- *(deep_causality)* [**breaking**] follow the context crate's geometry renames
+- *(deep_causality)* [**breaking**] report typed causality errors instead of Custom strings
+- Updated project readme file and related notes.
+
+## [0.18.2](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality-v0.18.1...deep_causality-v0.18.2) - 2026-09-29
+
+### Added
+
+- lift context_store, uncertain and context to no_std
+
+## [0.18.1](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality-v0.18.0...deep_causality-v0.18.1) - 2026-09-25
+
+### Other
+
+- Merge remote-tracking branch 'origin/main'
+- Commit message for the exclude change:
+
+## [0.18.0](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality-v0.17.0...deep_causality-v0.18.0) - 2026-09-23
+
+### Added
+
+- *(deep_causality_context)* [**breaking**] add ContextFrame, NoSpaceTime and MetricFamily; declare FloatType per crate
+
+### Other
+
+- align READMEs, rustdoc and example comments with the code
+- edit all READMEs for clarity, concision and correctness
+- *(deep_causality)* Improved docstrings.
+- *(deep_causality)* regenerated SBOM.
+- *(context)* [**breaking**] merge MinkowskiSpacetime into LorentzianSpacetime, add edge read accessors
+- *(context)* [**breaking**] own the context identifiers, store the edge relation, drop QuaternionSpace
+- *(context)* [**breaking**] replace the value parameters with associated types
+- *(context)* [**breaking**] make context an opt-in crate, drop the symbolic dimension
+- *(context)* [**breaking**] make context an opt-in crate, drop the symbolic dimension
+- *(deep_causality_context)* move the context layer to deep_causality_context
+
+## [0.17.0](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality-v0.16.0...deep_causality-v0.17.0) - 2026-09-15
+
+### Other
+
+- *(uncertain)* [**breaking**] migrate the consumers, and take the last lifetime off the scalar
+- *(uncertain)* [**breaking**] replace the global sample cache with a caller-owned session
+- Update README.md
+
+## [0.16.0](https://github.com/marvin-hansen/deep_causality/compare/deep_causality-v0.15.2...deep_causality-v0.16.0) - 2026-09-08
+
+### Added
+
+- *(deep_causality_linear)* move the fixed-size dense forms in, and close the C4 adoption
+
+### Fixed
+
+- *(Bazel)* align crate features with cargo's resolution and recover 161 unrun tests
+- *(deep_causality_linear)* scale the Euclidean norms and adopt the crate across consumers
+
+### Other
+
+- *(Cargo)* Updated metadata in all crates.
+- Added CRA compliance notice to README.md and SECURITY.md
+- *(workspace)* move ast, file and par into deep_causality_utils
+- trigger holesale auto-release.
+- *(bazel)* compile the 71 tests Cargo ran and Bazel never saw
+- *(cargo)* hoist every dependency into [workspace.dependencies]
+- *(bazel)* merge test BUILD files and derive deps from Cargo
+- *(build)* [**breaking**] move build/scripts to the repository root
+- *(deep_causality_haft)* [**breaking**] remove the HKT Constraint system and the Satisfies marker
+- *(openspec)* Updated inbound links to archived notes
+- consolidate the mathematics crates under deep_causality_unified_math/
+
 ## [0.15.1](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality-v0.15.0...deep_causality-v0.15.1) - 2026-08-12
 
 ### Added

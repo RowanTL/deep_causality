@@ -3,7 +3,9 @@
  * Copyright (c) 2023 - 2026. The DeepCausality Authors and Contributors. All Rights Reserved.
  */
 
-use std::fmt;
+use alloc::string::String;
+use core::error::Error;
+use core::fmt;
 
 /// Errors that can occur during mRMR feature selection.
 #[derive(Debug, Clone, PartialOrd, PartialEq)]
@@ -42,3 +44,5 @@ impl fmt::Display for MrmrError {
         }
     }
 }
+
+impl Error for MrmrError {}

@@ -9,11 +9,13 @@
 //! at the freeze boundary; it never rides the runtime STATE channel.
 
 use crate::QuantumError;
+use alloc::collections::{BTreeMap, BTreeSet};
+use alloc::format;
+use alloc::vec::Vec;
 use deep_causality::CausableGraph;
 use deep_causality_algebra::RealField;
 use deep_causality_num_complex::Complex;
 use deep_causality_tensor::CausalTensor;
-use std::collections::{BTreeMap, BTreeSet};
 
 /// A single Choi–Jamiołkowski factor `ρ_{Aᵢ|Pa(Aᵢ)}` — a complex matrix on the
 /// composite Hilbert space of node `Aᵢ` and its parents.
@@ -73,6 +75,8 @@ pub struct FactorSupports {
     supports: BTreeMap<usize, Vec<usize>>,
     /// leg-id → Hilbert dimension.
     leg_dims: BTreeMap<usize, usize>,
+    /// leg-id → dimension of its output half, for a leg that pairs an input with an output.
+    leg_outputs: BTreeMap<usize, usize>,
 }
 
 impl FactorSupports {
@@ -81,6 +85,7 @@ impl FactorSupports {
         Self {
             supports: BTreeMap::new(),
             leg_dims: BTreeMap::new(),
+            leg_outputs: BTreeMap::new(),
         }
     }
 
@@ -105,6 +110,19 @@ impl FactorSupports {
         self
     }
 
+    /// Declares that `leg` pairs an input with an output of dimension `dim`, the input half
+    /// outer, as a dilation's legs do: a factor on it is the identity on that output half.
+    pub fn set_leg_output_dim(&mut self, leg: usize, dim: usize) -> &mut Self {
+        self.leg_outputs.insert(leg, dim);
+        self
+    }
+
+    /// The dimension of `leg`'s output half: `1` for a single-system leg, the flat convention's,
+    /// and the declared output dimension for a leg that pairs an input with an output.
+    pub fn leg_output_dim(&self, leg: usize) -> usize {
+        self.leg_outputs.get(&leg).copied().unwrap_or(1)
+    }
+
     /// The ascending leg-ids of `node`, if declared.
     pub fn support(&self, node: usize) -> Option<&[usize]> {
         self.supports.get(&node).map(|v| v.as_slice())
@@ -113,6 +131,13 @@ impl FactorSupports {
     /// The dimension of `leg` (default `2` if unset).
     pub fn leg_dim(&self, leg: usize) -> usize {
         self.leg_dims.get(&leg).copied().unwrap_or(2)
+    }
+
+    /// The dimension `leg` was registered at, by a declaration or [`Self::set_leg_dim`], or
+    /// `None` if nothing has named the leg. [`Self::leg_dim`] answers `2` for a registered qubit
+    /// and for an absent leg alike; this query tells the two apart.
+    pub fn declared_leg_dim(&self, leg: usize) -> Option<usize> {
+        self.leg_dims.get(&leg).copied()
     }
 
     /// The product of the leg dimensions on `node`'s support — the expected
@@ -138,12 +163,8 @@ impl FactorSupports {
     /// carrying a factor are registered. Every leg defaults to a qubit
     /// (dimension `2`); override with [`Self::set_leg_dim`].
     ///
-    /// The graph **must be frozen**: only the static representation guarantees a
-    /// dense node-id space `0..number_nodes()`. On a dynamic graph a
-    /// `remove_node` tombstones a slot without compacting, so a live node can
-    /// have an id `≥ number_nodes()` and its parent edges would be silently
-    /// dropped. An unfrozen graph is therefore rejected rather than
-    /// mis-derived.
+    /// The graph **must be frozen**; an unfrozen graph is rejected. A factor keyed by an
+    /// index that holds no causaloid, removed or never issued, is rejected as well.
     ///
     /// # Errors
     /// Returns [`QuantumError::CalculationError`] if the graph is not frozen.
@@ -155,20 +176,20 @@ impl FactorSupports {
     {
         if !graph.is_frozen() {
             return Err(QuantumError::CalculationError(
-                "FactorSupports::from_graph requires a frozen graph (dense node ids); \
-                 freeze the graph before deriving supports"
+                "FactorSupports::from_graph requires a frozen graph; freeze the graph before \
+                 deriving supports"
                     .into(),
             ));
         }
-        let n = graph.number_nodes();
+        // One past the highest live index: a live node can sit at or above `number_nodes()`.
+        let n = graph.index_bound();
         let mut me = Self::new();
         for node in factors.nodes() {
-            // A factor keyed outside the graph's node range would otherwise be
-            // declared as a lone qubit, detaching the factorization from `G`.
-            if node >= n {
+            // A factor keyed at an index holding no causaloid would otherwise be declared as a
+            // lone qubit, detaching the factorization from `G`.
+            if !graph.contains_causaloid(node) {
                 return Err(QuantumError::CalculationError(format!(
-                    "factor keyed by node {} but the frozen graph has {} nodes (valid ids 0..{})",
-                    node, n, n
+                    "factor keyed by node {node} but the frozen graph holds no causaloid at that index"
                 )));
             }
             let mut legs: Vec<usize> = (0..n).filter(|&p| graph.contains_edge(p, node)).collect();
@@ -179,7 +200,9 @@ impl FactorSupports {
     }
 
     /// Validates that every factor's matrix dimension equals the product of its
-    /// declared support leg dimensions, and that each factor is square.
+    /// declared support leg dimensions, that each factor is square, and that every leg a
+    /// factor's support declares an output half for splits into that output: the output
+    /// dimension is positive and divides the leg's dimension.
     pub fn validate<R: RealField>(&self, factors: &ProcessFactors<R>) -> Result<(), QuantumError> {
         for node in factors.nodes() {
             let factor = factors.get(node).expect("node came from factors.nodes()");
@@ -216,6 +239,17 @@ impl FactorSupports {
                     "factor at node {} has dim {} but its support implies {}",
                     node, shape[0], expected
                 )));
+            }
+            for &leg in legs {
+                if let Some(&output) = self.leg_outputs.get(&leg) {
+                    let dim = self.leg_dim(leg);
+                    if output == 0 || !dim.is_multiple_of(output) {
+                        return Err(QuantumError::DimensionMismatch(format!(
+                            "leg {leg} of node {node} has dimension {dim}, which does not split \
+                             into an output half of dimension {output}"
+                        )));
+                    }
+                }
             }
         }
         Ok(())

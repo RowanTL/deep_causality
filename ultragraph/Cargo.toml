@@ -3,7 +3,7 @@
 
 [package]
 name = "ultragraph"
-version = "0.9.3"
+version = "0.10.0"
 edition = { workspace = true }
 rust-version = { workspace = true }
 license = { workspace = true }
@@ -24,14 +24,21 @@ exclude = [
     "MODULE.bazel",
     ".bazelignore",
     ".bazelrc",
-    "tests/**/*",
     "papers/*",
 ]
 
-[dev-dependencies]
-criterion = {  version = "0.8" }
-deep_causality_rand = { path = "../deep_causality_rand" }
+[features]
+default = ["std"]
+std = ["alloc"]
+alloc = []
+no-std = ["alloc"]
 
+[dependencies.ultragraph_traits]
+workspace = true
+
+[dev-dependencies]
+criterion = { workspace = true }
+deep_causality_rand = { path = "../deep_causality_unified_math/deep_causality_rand" }
 
 [[bench]]
 name = "bench_main"

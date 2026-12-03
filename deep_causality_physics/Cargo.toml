@@ -1,10 +1,11 @@
 [package]
 name = "deep_causality_physics"
-version = "0.8.1"
+version = "0.10.4"
 edition = { workspace = true }
 rust-version = { workspace = true }
 license = { workspace = true }
-repository = "https://github.com/deepcausality/deep_causality.rs"
+repository = { workspace = true }
+homepage = { workspace = true }
 authors = ["Marvin Hansen <marvin.hansen@gmail.com>"]
 description = "Standard library of physics formulas and engineering primitives for DeepCausality."
 documentation = "https://docs.rs/deep_causality"
@@ -19,21 +20,47 @@ exclude = [
     "MODULE.bazel",
     ".bazelignore",
     ".bazelrc",
-    "tests/**/*",
     "papers/*",
 ]
 
 [features]
-default = ["std"]
+default = ["std", "topology"]
 std = [
     "alloc",
     "deep_causality_core/std",
+    "deep_causality_haft/std",
+    "deep_causality_metric/std",
+    "deep_causality_multivector/std",
     "deep_causality_num/std",
     "deep_causality_algebra/std",
+    "deep_causality_stats/std",
     "deep_causality_num_complex/std",
     "deep_causality_num_dual/std",
+    "deep_causality_linear/std",
+    "deep_causality_tensor/std",
+    "deep_causality_par/std",
 ]
-alloc = []
+alloc = ["deep_causality_metric/alloc"]
+no-std = [
+    "alloc",
+    "deep_causality_core/no-std",
+    "deep_causality_haft/no-std",
+    "deep_causality_metric/no-std",
+    "deep_causality_multivector/no-std",
+    "deep_causality_num/no-std",
+    "deep_causality_algebra/no-std",
+    "deep_causality_stats/no-std",
+    "deep_causality_num_complex/no-std",
+    "deep_causality_num_dual/no-std",
+    "deep_causality_linear/no-std",
+    "deep_causality_tensor/no-std",
+    "deep_causality_par/no-std",
+]
+# The gauge theories, the DEC kernels (EM, MHD, condensed matter, quantum,
+# thermodynamics) and the fluid-dynamics differential forms, all of which are
+# built on deep_causality_topology. The topology crate is std-only, so this
+# feature enables `std`.
+topology = ["std", "dep:deep_causality_topology"]
 # Enables random number generator from the host OS for secure random numbers.
 # Enabling os-random adds an indirect depdency on getrandom and libc.
 # Disabled by default to use native Rust prng instead.
@@ -41,68 +68,60 @@ alloc = []
 os-random = ["deep_causality_rand/os-random"] # required for lund hadronization
 # Enables parallel execution of the DEC operator loops underneath the
 # Navier-Stokes solver (wedge, interior product, de Rham, sharp) by
-# forwarding to the topology crate's Rayon feature. Disabled by default.
+# forwarding to the topology crate's Rayon feature when `topology` is enabled.
+# Disabled by default.
 parallel = [
-    "deep_causality_topology/parallel",
+    "deep_causality_topology?/parallel",
     "deep_causality_par/parallel",
 ]
 
-[dependencies.deep_causality_calculus]
-path = "../deep_causality_calculus"
-version = "0.1"
-
 [dependencies.deep_causality_core]
-path = "../deep_causality_core"
-version = "0.11.1"
+workspace = true
 
 [dependencies.deep_causality_haft]
-path = "../deep_causality_haft"
-version = "0.4"
+workspace = true
 
 [dependencies.deep_causality_metric]
-path = "../deep_causality_metric"
-version = "0.2"
+workspace = true
 
 [dependencies.deep_causality_multivector]
-path = "../deep_causality_multivector"
-version = "0.5"
+workspace = true
 
 [dependencies.deep_causality_num]
-path = "../deep_causality_num"
-version = "0.4"
+workspace = true
 
 [dependencies.deep_causality_algebra]
-path = "../deep_causality_algebra"
-version = "0.2"
+workspace = true
+
+[dependencies.deep_causality_stats]
+workspace = true
 
 [dependencies.deep_causality_num_complex]
-path = "../deep_causality_num_complex"
-version = "0.1"
+workspace = true
 
 [dependencies.deep_causality_num_dual]
-path = "../deep_causality_num_dual"
-version = "0.1"
+workspace = true
 
 [dependencies.deep_causality_rand]
-path = "../deep_causality_rand"
-version = "0.2"
+workspace = true
 optional = true
 
-[dependencies.deep_causality_sparse]
-path = "../deep_causality_sparse"
-version = "0.2"
+[dependencies.deep_causality_linear]
+workspace = true
 
 [dependencies.deep_causality_tensor]
-path = "../deep_causality_tensor"
-version = "0.5"
+workspace = true
 
 [dependencies.deep_causality_topology]
-path = "../deep_causality_topology"
-version = "0.7"
+workspace = true
+optional = true
 
 [dependencies.deep_causality_par]
-path = "../deep_causality_par"
-version = "0.1"
+workspace = true
+
+[dev-dependencies.deep_causality_calculus]
+workspace = true
+features = ["std"]
 
 [lints]
 workspace = true

@@ -10,8 +10,9 @@ E(|i⟩⟨j|)(k,l)`, and the action reconstructed from a Choi matrix is `applyCh
 ∑ i j, A i j · J(i,k)(j,l)`. The keystone is the **Choi–Jamiołkowski isomorphism**: reconstructing
 the action from the Choi matrix of a linear channel recovers the channel, `applyChoi (choiOf E) = E`.
 
-Rust witness: `deep_causality_quantum/tests/kernels/channel_tests.rs` (the Choi↔Kraus round-trip and
-`apply_choi`/`apply_kraus` agreement).
+Rust witness: `deep_causality_quantum/tests/formalization_lean/choi_tests.rs` (the linearity
+witnesses bound to the ids below), with the Choi↔Kraus round-trip in
+`deep_causality_quantum/tests/types/qgates/channel_tests.rs`.
 
 Imports: keep to the exact minimum. Every Mathlib import pulls its whole transitive closure into
 the build, so import the narrowest module that still type-checks -- `Mathlib.Analysis.Quaternion`
@@ -64,10 +65,20 @@ theorem applyChoi_smul (J : Matrix (α × β) (α × β) R) (c : R) (A : Matrix 
   refine Finset.sum_congr rfl (fun j _ => ?_)
   exact mul_assoc _ _ _
 
--- The Choi–Jamiołkowski reconstruction isomorphism `applyChoi (choiOf E) = E` (that reconstructing
--- the action from a linear channel's Choi matrix recovers the channel) is the CJ keystone. Its
--- proof over Mathlib's `stdBasisMatrix` module-expansion is deferred; the correspondence is checked
--- numerically by the Rust round-trip witnesses in `channel_tests.rs`
--- (`test_choi_kraus_choi_round_trip`, `test_apply_kraus_and_apply_choi_agree`).
+/-- The Choi–Jamiołkowski reconstruction: the action reconstructed from the Choi matrix of a
+    linear channel is the channel. Writing `A = ∑ i j, A i j • |i⟩⟨j|` and pushing `E` through the
+    sum leaves exactly the double sum `applyChoi` computes.
+
+    THEOREM_MAP: `quantum.choi.reconstruction` -/
+theorem applyChoi_choiOf (E : Matrix α α R →ₗ[R] Matrix β β R) (A : Matrix α α R) :
+    applyChoi (choiOf E) A = E A := by
+  have hA : E A = ∑ i, ∑ j, A i j • E (Matrix.single i j (1 : R)) := by
+    conv_lhs => rw [Matrix.matrix_eq_sum_single A]
+    simp only [map_sum]
+    refine Finset.sum_congr rfl (fun i _ => Finset.sum_congr rfl (fun j _ => ?_))
+    rw [← map_smul, Matrix.smul_single, smul_eq_mul, mul_one]
+  rw [hA]
+  funext k l
+  simp only [applyChoi, choiOf, Matrix.sum_apply, Matrix.smul_apply, smul_eq_mul]
 
 end DeepCausalityFormal.Quantum

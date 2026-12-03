@@ -7,6 +7,94 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.5](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality_cfd-v0.3.4...deep_causality_cfd-v0.3.5) - 2026-11-26
+
+### Other
+
+- Updated all Rust and web dependencies to the latest version.
+
+## [0.3.4](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality_cfd-v0.3.3...deep_causality_cfd-v0.3.4) - 2026-10-09
+
+### Fixed
+
+- address the second PR 837 review round
+- address the PR 837 review round
+- *(deep_causality_cfd)* anchor RAM-C II at its cited station and freestream
+- *(deep_causality_cfd)* start the campaign's main audit log fresh on each run
+- *(clippy)* clear clippy 1.99 lints in tests and one cfd example
+
+### Other
+
+- Formatted and linted the entire code base.
+- spell retropropulsion consistently
+- *(cfd)* fix the docs.rs link, the README tag example and the lib.rs export comments
+
+## [0.3.3](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality_cfd-v0.3.2...deep_causality_cfd-v0.3.3) - 2026-09-29
+
+### Added
+
+- lift context_store, uncertain and context to no_std
+
+### Other
+
+- *(rand)* release deep_causality_rand 0.3.0" manually
+- Merge branch 'deepcausality-rs:main' into main
+
+## [0.3.2](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality_cfd-v0.3.1...deep_causality_cfd-v0.3.2) - 2026-09-29
+
+### Fixed
+
+- *(deep_causality_physics)* build under no_std; gate topology behind a feature ([#816](https://github.com/deepcausality-rs/deep_causality/pull/816))
+
+## [0.3.1](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality_cfd-v0.3.0...deep_causality_cfd-v0.3.1) - 2026-09-23
+
+### Added
+
+- replace the tempfile dev-dependency with deep_causality_tempfile
+
+### Other
+
+- align READMEs, rustdoc and example comments with the code
+- edit all READMEs for clarity, concision and correctness
+- *(deep_causality_cfd)* regenerated SBOM.
+
+## [0.3.0](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality_cfd-v0.2.0...deep_causality_cfd-v0.3.0) - 2026-09-15
+
+### Other
+
+- *(uncertain)* [**breaking**] migrate the consumers, and take the last lifetime off the scalar
+- *(uncertain)* [**breaking**] replace the global sample cache with a caller-owned session
+
+## [0.2.0](https://github.com/marvin-hansen/deep_causality/compare/deep_causality_cfd-v0.1.1...deep_causality_cfd-v0.2.0) - 2026-09-08
+
+### Added
+
+- *(deep_causality_linear)* move the fixed-size dense forms in, and close the C4 adoption
+- *(num,algebra)* add Real::cbrt and RealField: ToPrimitive, and replace the
+- *(deep_causality_num)* add the lift module and retire the inherent Float106::from_f64
+- *(homology,topology,quantum)* [**breaking**] close the last five QCL gaps
+- *(deep_causality_homology)* extract the chain-complex layer into deep_causality_homology
+
+### Fixed
+
+- *(Bazel)* align crate features with cargo's resolution and recover 161 unrun tests
+- *(deep_causality_linear)* scale the Euclidean norms and adopt the crate across consumers
+- *(unified_math)* close E3, add Adjunction::Error, and clear a review batch
+- *(deep_causality_cfd)* Applied a number of fixes and lint corrections.
+- *(deep_causality_homology)* correct a mis-versioned breaking change and 42 review findings
+
+### Other
+
+- *(Cargo)* Updated metadata in all crates.
+- Fixed multiple issues raised by raview
+- trigger holesale auto-release.
+- *(cargo)* hoist every dependency into [workspace.dependencies]
+- *(bazel)* merge test BUILD files and derive deps from Cargo
+- *(bazel)* migrate to rules_rs and delete the vendored crate tree
+- *(deep_causality_haft)* [**breaking**] remove the HKT Constraint system and the Satisfies marker
+- *(openspec)* Updated inbound links to archived notes
+- consolidate the mathematics crates under deep_causality_unified_math/
+
 ## [0.1.0](https://github.com/deepcausality-rs/deep_causality/releases/tag/deep_causality_cfd-v0.1.0) - 2026-08-12
 
 ### Added

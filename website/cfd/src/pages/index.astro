@@ -2,19 +2,20 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import SiteHeader from '../components/nav/SiteHeader.astro';
 import Hero from '../components/home/Hero.astro';
-import SectionDivider from '../components/home/SectionDivider.astro';
-import CounterfactualDynamics from '../components/home/CounterfactualDynamics.astro';
-import RegimeChange from '../components/home/RegimeChange.astro';
-import Multiphysics from '../components/home/Multiphysics.astro';
-import SolverStack from '../components/home/SolverStack.astro';
-import Provenance from '../components/home/Provenance.astro';
-import ValidationSnapshot from '../components/home/ValidationSnapshot.astro';
-import ExampleLadder from '../components/home/ExampleLadder.astro';
+import HomeSection from '../components/home/HomeSection.astro';
+import CostBars from '../components/home/CostBars.astro';
+import FourSteps from '../components/home/FourSteps.astro';
+import ResultChart from '../components/home/ResultChart.astro';
+import LoopDiagram from '../components/home/LoopDiagram.astro';
+import Evidence from '../components/home/Evidence.astro';
+import Limits from '../components/home/Limits.astro';
+import TryIt from '../components/home/TryIt.astro';
+import { corridor, retropropulsion } from '../data/results';
 import { GITHUB_URL } from '../consts';
 
-const title = 'DeepCausality CFD — Counterfactual Fluid Dynamics in Rust';
+const title = 'DeepCausality CFD | Pause a simulation, try every what-if';
 const description =
-  'A Rust CFD toolbox that couples flow, chemistry, navigation and control in one typed process, then forks the running simulation into counterfactual worlds. Validated against Sod, Ghia, Williamson and RAM-C II, with measured capability boundaries.';
+  'A Rust library that pauses a running flow simulation at a moment you define, forks its exact state into branches, runs every alternative at once, and returns one table that compares them.';
 
 const jsonLd = {
   '@context': 'https://schema.org',
@@ -25,27 +26,183 @@ const jsonLd = {
   codeRepository: GITHUB_URL,
   license: 'https://opensource.org/licenses/MIT',
 };
+
+/* Bank-angle chart: both rounds on one axis. The 10 degree branch flew in both
+   rounds with the same miss, so it is plotted once, as a round 2 point. */
+const round1 = corridor.coarse.filter((b) => b.bank !== 10);
+const bankPoints = [
+  ...round1.map((b) => ({ x: b.bank, y: b.miss, kind: 'plain' as const, tip: `${b.bank}° (round 1): ${b.miss.toFixed(3)} m` })),
+  ...corridor.fine.map((b) => ({
+    x: b.bank,
+    y: b.miss,
+    kind: b.bank === corridor.committed.bank ? ('win' as const) : ('r2' as const),
+    tip: `${b.bank}° (round 2): ${b.miss.toFixed(3)} m`,
+  })),
+].sort((a, b) => a.x - b.x);
+const label = (x: number, text: string, at: 'above' | 'below' | 'left' | 'right', dy = 0) => {
+  const p = bankPoints.find((q) => q.x === x);
+  if (p) Object.assign(p, { label: text, at, dy });
+};
+const coarseMiss = (bank: number) => {
+  const branch = corridor.coarse.find((b) => b.bank === bank);
+  if (!branch) throw new Error(`results.ts: the corridor coarse sweep has no ${bank}° branch`);
+  return branch.miss;
+};
+const zeroMiss = coarseMiss(0);
+const clampedMiss = coarseMiss(40);
+const best = corridor.committed;
+const branchCount = corridor.coarse.length + corridor.fine.length;
+label(0, `0°  ${zeroMiss.toFixed(1)} m`, 'right');
+label(40, `40°  ${clampedMiss.toFixed(1)} m`, 'left');
+// dy clears the aim-point line, which sits best.miss below the point.
+label(best.bank, `${best.bank}°  ${best.miss.toFixed(2)} m`, 'below', 20);
+
+/* Throttle chart: every branch labelled, placed clear of the rising line. */
+const throttleAt = { coast: 'above', low: 'below', mid: 'below', high: 'right', hard: 'left' } as const;
+const throttlePoints = retropropulsion.roster.map((b) => ({
+  x: b.flown,
+  y: b.axial,
+  kind: b.name === 'mid' ? ('win' as const) : ('plain' as const),
+  tip: `${(b.flown * 100).toFixed(0)}% throttle: ${b.axial.toFixed(3)} m/s²`,
+  label: b.name === 'coast' ? undefined : `${Math.round(b.flown * 100)}%  ${b.axial.toFixed(2)}`,
+  at: throttleAt[b.name as keyof typeof throttleAt],
+}));
 ---
 <BaseLayout title={title} description={description} path="/">
   <SiteHeader slot="header" />
 
-  <!-- The five arguments, in the order the crate README makes them, then the
-       evidence for all five. -->
   <Hero />
-  <SectionDivider />
-  <CounterfactualDynamics />
-  <SectionDivider />
-  <RegimeChange />
-  <SectionDivider />
-  <Multiphysics />
-  <SectionDivider />
-  <SolverStack />
-  <SectionDivider />
-  <Provenance />
-  <SectionDivider />
-  <ValidationSnapshot />
-  <SectionDivider />
-  <ExampleLadder />
+
+  <HomeSection ix="02 / 09" label="The problem" title="A what-if usually costs a rerun.">
+    <Fragment slot="lede">
+      <p>
+        A run finishes and someone asks what would have happened with a different setting. The
+        usual answer is another run: from the start, or from a restart file saved at a time you
+        chose in advance. Each answer repeats the shared past.
+      </p>
+      <p>
+        Here the run pauses when a condition you name becomes true. Every what-if continues from
+        that state, and the shared past is computed once.
+      </p>
+    </Fragment>
+    <CostBars />
+  </HomeSection>
+
+  <HomeSection ix="03 / 09" label="How it works" title="Four steps in one program.">
+    <Fragment slot="lede">
+      <p>
+        You write the run as one program that marches, pauses, forks and compares. The four cards
+        map onto the Rust program you can open beneath them.
+      </p>
+    </Fragment>
+    <FourSteps />
+  </HomeSection>
+
+  <HomeSection ix="04 / 09" label="Result 1: a decision" title="Which bank angle lands on target?">
+    <Fragment slot="lede">
+      <p>
+        A reentry vehicle loses GPS while plasma surrounds it, and the run must choose a bank
+        angle to steer by. The corridor example pauses when the link drops, then flies six angles
+        from that state. A second round forks the same pause again with eleven angles, half a
+        degree apart, around the best of the six. The example sets its aim point {corridor.aimOffsetM} m
+        to the side of where the unsteered vehicle lands, so the sweep has a gap to close.
+      </p>
+    </Fragment>
+    <ResultChart
+      points={bankPoints}
+      x={{ domain: [0, 42], ticks: [0, 10, 20, 30, 40], title: 'Bank angle commanded after the pause (degrees)', fmt: (v) => `${v}°` }}
+      y={{ domain: [-5, 50], ticks: [0, 10, 20, 30, 40, 50], title: 'Miss distance from the aim point (m)', fmt: (v) => `${v}` }}
+      ref={{ y: 0, label: 'Aim point' }}
+      label={`Miss distance against bank angle for ${branchCount} branches forked from one paused descent. The distance falls from ${zeroMiss.toFixed(1)} metres at 0 degrees to a minimum of ${best.miss.toFixed(2)} metres at ${best.bank} degrees, then rises to ${clampedMiss.toFixed(1)} metres at 40 degrees.`}
+    >
+      The best branch banks {corridor.committed.bank}° and lands {corridor.committed.miss.toFixed(2)} m
+      from the aim point. Zero bank lands {corridor.aimOffsetM.toFixed(1)} m away by construction. The 40°
+      command asks for more than the safety cap allows, so the run clamps it, and that branch
+      lands {clampedMiss.toFixed(1)} m away. All {branchCount} branches continue from the same state at {corridor.onsetKm} km.
+      This shows the sweep at work, not guidance accuracy: the example scores each branch on the
+      same model that flew it. Grey rings are round 1; blue dots are round 2. Values are from
+      <a href="/tutorial/stage-1-corridor/"><code>corridor/output.txt</code></a>.
+    </ResultChart>
+  </HomeSection>
+
+  <HomeSection ix="05 / 09" label="Result 2: a reversal" title="A lit engine can slow the vehicle less than coasting.">
+    <Fragment slot="lede">
+      <p>
+        The retropropulsion example forks a descent in the middle of an engine burn into five
+        throttle settings. It then measures the deceleration each branch actually flew. The drag
+        change in this example comes from a published 1970 correlation, not from the simulated
+        plume; the fork shows what that drag law does to the trajectory.
+      </p>
+    </Fragment>
+    <ResultChart
+      points={throttlePoints}
+      x={{ domain: [-0.04, 0.9], ticks: [0, 0.2, 0.4, 0.6, 0.8], title: 'Throttle flown (fraction of maximum)', fmt: (v) => `${Math.round(v * 100)}%` }}
+      y={{ domain: [10, 20], ticks: [10, 12, 14, 16, 18, 20], title: 'Deceleration flown (m/s²)' }}
+      ref={{ y: retropropulsion.roster[0].axial, label: 'Coasting: 13.91 m/s²', shade: true }}
+      label="Deceleration against throttle for five branches forked mid-burn. Coasting decelerates at 13.91 metres per second squared. At 20 percent throttle the vehicle decelerates at 11.68, at 40 percent at 11.65 and at 60 percent at 13.32, all below coasting. At 85 percent it reaches 18.55."
+    >
+      At 40% throttle the vehicle decelerates at 11.65 m/s². Coasting gives 13.91 m/s². The plume
+      disturbs the bow shock and strips away drag, and up to 60% throttle the drag lost outweighs
+      the thrust gained. Somewhere between 60% and 85% throttle, thrust wins. If the drag is
+      held at its value from the fork instead of letting the plume change it, the prediction misses
+      the outcome by up to {Math.round(retropropulsion.frozenDragSeparation)} m/s over the
+      continuation. Values are from
+      <a href="/tutorial/stage-3-retropropulsion/"><code>retropropulsion/output.txt</code></a>.
+    </ResultChart>
+    <div class="callout callout-warn note">
+      <p class="callout-title">Where the drag change comes from</p>
+      <p>
+        Jarvinen and Adams measured this effect in wind tunnels in 1970. The example applies their
+        published correlation, evaluated for each branch. The simulated plume alone does not
+        reproduce it: a momentum-jet study on this solver returned drag that rises with thrust where
+        the wind tunnel shows it collapse. What the fork adds is the consequence for the trajectory:
+        how each throttle setting plays out in the coupled descent.
+        <a href="/boundaries/#srp">Read the measurement.</a>
+      </p>
+    </div>
+  </HomeSection>
+
+  <HomeSection ix="06 / 09" label="One state" title="Flow, chemistry, navigation and control share one state.">
+    <Fragment slot="lede">
+      <p>
+        A branch forks the whole state, so a change made in one stage reaches every stage that reads
+        it. Each simulation step runs six stages in order over the same data. Nothing passes through
+        files, because the stages were never separate programs.
+      </p>
+    </Fragment>
+    <LoopDiagram />
+  </HomeSection>
+
+  <HomeSection ix="07 / 09" label="Evidence" title="Verification.">
+    <Fragment slot="lede">
+      <p>
+        Each row is a program in the repository. It runs a case, compares the result with a
+        reference, and exits nonzero when the comparison fails. CI runs the fast ones on every pull
+        request. The references are exact solutions, published tables (some of them other researchers’ solver
+        results) and flight data. The project sets each tolerance and states it with the row. No
+        row compares against a run of Fluent, SU2 or OpenFOAM.
+      </p>
+    </Fragment>
+    <Evidence />
+  </HomeSection>
+
+  <HomeSection ix="08 / 09" label="Limits" title="Limitations.">
+    <Fragment slot="lede">
+      <p>The project is in its early stage and thus has a set of limitations:</p>
+    </Fragment>
+    <Limits />
+  </HomeSection>
+
+  <HomeSection id="run" ix="09 / 09" label="Run it" title="Run it yourself.">
+    <Fragment slot="lede">
+      <p>One command runs the corridor example from a clean clone.</p>
+    </Fragment>
+    <TryIt />
+  </HomeSection>
 
   <script type="application/ld+json" is:inline set:html={JSON.stringify(jsonLd)} />
 </BaseLayout>
+
+<style>
+  .note { margin-top: var(--space-6); max-width: var(--measure); }
+</style>

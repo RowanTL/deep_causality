@@ -2,7 +2,10 @@
  * SPDX-License-Identifier: MIT
  * Copyright (c) 2023 - 2026. The DeepCausality Authors and Contributors. All Rights Reserved.
  */
+use alloc::{vec, vec::Vec};
 use deep_causality_algebra::RealField;
+use deep_causality_num::FromPrimitive;
+use deep_causality_stats::{EntropyConfig, Normalisation, ZeroPolicy, entropy};
 use deep_causality_tensor::{CausalTensor, CausalTensorError};
 
 /// Helper function to unravel a flat index into multi-dimensional coordinates.
@@ -132,7 +135,7 @@ pub fn sum_axes_option_f64<T: RealField + Default>(
 /// # Returns
 /// A `Result` containing a `T` representing the calculated entropy, or a `CausalTensorError`
 /// if the operation fails.
-pub(crate) fn entropy_nvars_cdl<T: RealField + Default>(
+pub(crate) fn entropy_nvars_cdl<T: RealField + FromPrimitive + Default>(
     p: &CausalTensor<Option<T>>,
     axes: &[usize],
 ) -> Result<T, CausalTensorError> {
@@ -144,33 +147,33 @@ pub(crate) fn entropy_nvars_cdl<T: RealField + Default>(
 
     let marginal = sum_axes_option_f64(p, &axes_to_sum_out)?;
 
-    let zero = T::zero();
-    let eps = T::epsilon();
-
-    // Normalize the marginal distribution based on the sum of its Some values.
-    let sum_of_marginals: T = marginal
+    let present: Vec<T> = marginal
         .as_slice()
         .iter()
-        .filter_map(|&x| x)
-        .fold(zero, |acc, v| acc + v);
-
-    if sum_of_marginals.abs() < eps {
-        return Ok(zero); // If all probabilities are zero or None, entropy is 0.
+        .filter_map(|&value| value)
+        .collect();
+    if present.is_empty() {
+        // Every entry is absent, so there is no distribution to take the entropy of. That is
+        // `EmptyInput`, not zero: an entropy of zero asserts a certain outcome, which is a
+        // different claim from having observed nothing at all. The empty slice is handed to the
+        // shipped `entropy` rather than short-circuited, so the refusal has one definition.
+        return entropy(&present, &EntropyConfig::bits()).map_err(super::stats_error);
     }
-
-    let entropy = marginal.as_slice().iter().fold(zero, |acc, &prob_opt| {
-        if let Some(prob) = prob_opt {
-            let normalized_prob = prob / sum_of_marginals;
-            if normalized_prob > eps {
-                acc - normalized_prob * normalized_prob.log2()
-            } else {
-                acc
-            }
-        } else {
-            acc // Ignore None values for entropy calculation
-        }
-    });
-    Ok(entropy)
+    // Validate before the low-mass fallback so invalid entries cannot cancel or disappear.
+    if present
+        .iter()
+        .any(|value| !value.is_finite() || *value < T::zero())
+    {
+        return entropy(&present, &EntropyConfig::bits()).map_err(super::stats_error);
+    }
+    let mass = present.iter().fold(T::zero(), |sum, &value| sum + value);
+    if mass < T::epsilon() {
+        return Ok(T::zero());
+    }
+    let config = EntropyConfig::bits()
+        .with_normalisation(Normalisation::BySum { floor: T::zero() })
+        .with_zero_policy(ZeroPolicy::SkipBelow(T::epsilon()));
+    entropy(&present, &config).map_err(super::stats_error)
 }
 
 /// Calculates the conditional Shannon entropy H(X | Y) for `CausalTensor<Option<T>>`.
@@ -186,7 +189,7 @@ pub(crate) fn entropy_nvars_cdl<T: RealField + Default>(
 /// # Returns
 /// A `Result` containing a `T` representing the calculated conditional entropy,
 /// or a `CausalTensorError` if the operation fails.
-pub(crate) fn cond_entropy_cdl<T: RealField + Default>(
+pub(crate) fn cond_entropy_cdl<T: RealField + FromPrimitive + Default>(
     p: &CausalTensor<Option<T>>,
     target_axes: &[usize],
     cond_axes: &[usize],
@@ -200,200 +203,4 @@ pub(crate) fn cond_entropy_cdl<T: RealField + Default>(
     let h_y = entropy_nvars_cdl(p, cond_axes)?;
 
     Ok(h_xy - h_y)
-}
-
-/// Performs element-wise safe division for two `CausalTensor<Option<T>>` tensors.
-///
-/// If either operand is `None`, the result is `None`. If both are `Some` but the denominator
-/// is effectively zero, the result is `None` (division by zero). Otherwise `Some(num / den)`.
-///
-/// # Arguments
-/// * `numerator` - The `CausalTensor<Option<T>>` representing the numerator.
-/// * `denominator` - The `CausalTensor<Option<T>>` representing the denominator.
-///
-/// # Returns
-/// A `Result` containing a new `CausalTensor<Option<T>>` with the element-wise division,
-/// or a `CausalTensorError` if the tensor shapes do not match.
-pub(crate) fn safe_div_cdl<T: RealField + Default>(
-    numerator: &CausalTensor<Option<T>>,
-    denominator: &CausalTensor<Option<T>>,
-) -> Result<CausalTensor<Option<T>>, CausalTensorError> {
-    if numerator.shape() != denominator.shape() {
-        dbg!("safe_div_cdl: Input tensor ShapeMismatch");
-        return Err(CausalTensorError::ShapeMismatch);
-    }
-
-    let eps = T::epsilon();
-    let result_data: Vec<Option<T>> = numerator
-        .as_slice()
-        .iter()
-        .zip(denominator.as_slice().iter())
-        .map(|(&num_opt, &den_opt)| match (num_opt, den_opt) {
-            (Some(num), Some(den)) => {
-                if den.abs() < eps {
-                    None // Division by zero
-                } else {
-                    Some(num / den)
-                }
-            }
-            _ => None, // If any operand is None, result is None
-        })
-        .collect();
-
-    CausalTensor::new(result_data, numerator.shape().to_vec())
-}
-
-/// Performs element-wise base-2 logarithm for a `CausalTensor<Option<T>>`.
-///
-/// If an element is `None`, the output is `None`. If an element is `Some(val)` with `val`
-/// non-positive, the result is `None` (logarithm undefined). Otherwise `Some(val.log2())`.
-///
-/// # Arguments
-/// * `tensor` - The input `CausalTensor<Option<T>>`.
-///
-/// # Returns
-/// A `Result` containing a new `CausalTensor<Option<T>>` with the element-wise `log2`,
-/// or a `CausalTensorError` if the operation fails.
-pub(crate) fn surd_log2_cdl<T: RealField + Default>(
-    tensor: &CausalTensor<Option<T>>,
-) -> Result<CausalTensor<Option<T>>, CausalTensorError> {
-    let eps = T::epsilon();
-    let result_data: Vec<Option<T>> = tensor
-        .as_slice()
-        .iter()
-        .map(|&val_opt| match val_opt {
-            Some(val) => {
-                if val > eps {
-                    // Only take log of positive numbers
-                    Some(val.log2())
-                } else {
-                    None // Log of non-positive is undefined, propagate None
-                }
-            }
-            None => None, // Propagate None
-        })
-        .collect();
-
-    CausalTensor::new(result_data, tensor.shape().to_vec())
-}
-
-/// Performs element-wise multiplication for two `CausalTensor<Option<T>>` tensors.
-///
-/// If either operand is `None`, the result is `None`. Otherwise `Some(v_a * v_b)`.
-///
-/// # Arguments
-/// * `a` - The first `CausalTensor<Option<T>>` operand.
-/// * `b` - The second `CausalTensor<Option<T>>` operand.
-///
-/// # Returns
-/// A `Result` containing a new `CausalTensor<Option<T>>` with the element-wise multiplication,
-/// or a `CausalTensorError` if the tensor shapes do not match.
-pub(crate) fn mul_cdl<T: RealField + Default>(
-    a: &CausalTensor<Option<T>>,
-    b: &CausalTensor<Option<T>>,
-) -> Result<CausalTensor<Option<T>>, CausalTensorError> {
-    if a.shape() != b.shape() {
-        dbg!("mul_cdl: Input tensor ShapeMismatch");
-        return Err(CausalTensorError::ShapeMismatch);
-    }
-
-    let result_data: Vec<Option<T>> = a
-        .as_slice()
-        .iter()
-        .zip(b.as_slice().iter())
-        .map(|(&val_a, &val_b)| match (val_a, val_b) {
-            (Some(v_a), Some(v_b)) => Some(v_a * v_b),
-            _ => None, // If any is None, the result is None
-        })
-        .collect();
-
-    CausalTensor::new(result_data, a.shape().to_vec())
-}
-
-/// Performs element-wise subtraction for two `CausalTensor<Option<T>>` tensors.
-///
-/// If either operand is `None`, the result is `None`. Otherwise `Some(v_a - v_b)`.
-///
-/// # Arguments
-/// * `a` - The first `CausalTensor<Option<T>>` operand.
-/// * `b` - The second `CausalTensor<Option<T>>` operand.
-///
-/// # Returns
-/// A `Result` containing a new `CausalTensor<Option<T>>` with the element-wise subtraction,
-/// or a `CausalTensorError` if the tensor shapes do not match.
-pub(crate) fn sub_cdl<T: RealField + Default>(
-    a: &CausalTensor<Option<T>>,
-    b: &CausalTensor<Option<T>>,
-) -> Result<CausalTensor<Option<T>>, CausalTensorError> {
-    if a.shape() != b.shape() {
-        dbg!("sub_cdl: Input tensor ShapeMismatch");
-        return Err(CausalTensorError::ShapeMismatch);
-    }
-
-    let result_data: Vec<Option<T>> = a
-        .as_slice()
-        .iter()
-        .zip(b.as_slice().iter())
-        .map(|(&val_a, &val_b)| match (val_a, val_b) {
-            (Some(v_a), Some(v_b)) => Some(v_a - v_b),
-            _ => None, // If any is None, the result is None
-        })
-        .collect();
-
-    CausalTensor::new(result_data, a.shape().to_vec())
-}
-
-/// Computes the set difference (A - B) between two slices of elements.
-///
-/// Returns a new vector containing all elements from slice `a` that are not present in slice `b`.
-///
-/// # Arguments
-/// * `a` - The first slice (set A).
-/// * `b` - The second slice (set B).
-///
-/// # Returns
-/// A `Vec<T>` containing elements present in `a` but not in `b`.
-pub(crate) fn set_difference<T: PartialEq + Clone>(a: &[T], b: &[T]) -> Vec<T> {
-    a.iter()
-        .filter(|&item_a| !b.contains(item_a))
-        .cloned()
-        .collect()
-}
-
-pub(crate) fn broadcast_to_cdl<T: RealField + Default>(
-    tensor: &CausalTensor<Option<T>>,
-    target_shape: &[usize],
-) -> Result<CausalTensor<Option<T>>, CausalTensorError> {
-    let tensor_shape = tensor.shape();
-    let tensor_data = tensor.as_slice();
-
-    let target_ndim = target_shape.len();
-    let tensor_ndim = tensor_shape.len();
-
-    if tensor_ndim > target_ndim {
-        dbg!("broadcast_to_cdl: Input tensor ShapeMismatch");
-        return Err(CausalTensorError::ShapeMismatch);
-    }
-
-    let mut result_data = Vec::with_capacity(target_shape.iter().product());
-
-    for flat_idx_target in 0..target_shape.iter().product() {
-        let coords_target = unravel_index_option(flat_idx_target, target_shape)?;
-
-        let mut flat_idx_tensor = 0;
-        let mut multiplier = 1;
-        for i in (0..tensor_ndim).rev() {
-            let target_coord_idx = target_ndim - (tensor_ndim - i);
-            let tensor_dim = tensor_shape[i];
-            let target_coord = coords_target[target_coord_idx];
-
-            if tensor_dim != 1 {
-                flat_idx_tensor += (target_coord % tensor_dim) * multiplier;
-            }
-            multiplier *= tensor_dim;
-        }
-        result_data.push(tensor_data[flat_idx_tensor]);
-    }
-
-    CausalTensor::new(result_data, target_shape.to_vec())
 }

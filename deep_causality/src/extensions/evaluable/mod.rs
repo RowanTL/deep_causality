@@ -5,8 +5,7 @@
 
 use crate::CsmEvaluable;
 use crate::{ActionParameterValue, CausalityError, UncertainParameter};
-use deep_causality_core::CausalityErrorEnum;
-use deep_causality_uncertain::{UncertainBool, UncertainF64};
+use crate::{UncertainBool, UncertainF64};
 
 impl CsmEvaluable for bool {
     fn is_active(&self, _params: Option<&UncertainParameter>) -> Result<bool, CausalityError> {
@@ -21,19 +20,24 @@ impl CsmEvaluable for bool {
 impl CsmEvaluable for UncertainBool {
     fn is_active(&self, params: Option<&UncertainParameter>) -> Result<bool, CausalityError> {
         if let Some(p) = params {
-            self.probability_exceeds(p.threshold(), p.confidence(), p.epsilon(), p.max_samples())
-                .map_err(|e| {
-                    CausalityError(CausalityErrorEnum::Custom(format!(
-                        "Failed to evaluate uncertain boolean: {}",
-                        e
-                    )))
-                })
-        } else {
-            self.implicit_conditional().map_err(|e| {
-                CausalityError(CausalityErrorEnum::Custom(format!(
+            self.probability_exceeds_from_entropy(
+                p.threshold(),
+                p.confidence(),
+                p.epsilon(),
+                p.max_samples(),
+            )
+            .map_err(|e| {
+                CausalityError::UncertainError(format!(
                     "Failed to evaluate uncertain boolean: {}",
                     e
-                )))
+                ))
+            })
+        } else {
+            self.implicit_conditional_from_entropy().map_err(|e| {
+                CausalityError::UncertainError(format!(
+                    "Failed to evaluate uncertain boolean: {}",
+                    e
+                ))
             })
         }
     }
@@ -48,17 +52,17 @@ impl CsmEvaluable for UncertainF64 {
         if let Some(p) = params {
             let comparison = self.greater_than(p.threshold());
             comparison
-                .probability_exceeds(0.5, p.confidence(), p.epsilon(), p.max_samples())
+                .probability_exceeds_from_entropy(0.5, p.confidence(), p.epsilon(), p.max_samples())
                 .map_err(|e| {
-                    CausalityError(CausalityErrorEnum::Custom(format!(
+                    CausalityError::UncertainError(format!(
                         "Failed to evaluate uncertain float: {}",
                         e
-                    )))
+                    ))
                 })
         } else {
-            Err(CausalityError(CausalityErrorEnum::Custom(
-                "UncertainFloat effect requires UncertainParameter on CausalState".into(),
-            )))
+            Err(CausalityError::MissingParameter(
+                "UncertainFloat effect requires UncertainParameter on CausalState",
+            ))
         }
     }
 

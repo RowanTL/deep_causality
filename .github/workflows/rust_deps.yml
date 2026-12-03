@@ -14,7 +14,7 @@ env:
 jobs:
   unused_dependencies:
     name: cargo machete
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
       - uses: actions-rs/toolchain@v1
@@ -24,7 +24,11 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-machete
-      - uses: actions-rs/cargo@v1
-        with:
-          command: machete
-          args:  deep_causality deep_causality_algorithms deep_causality_ast deep_causality_calculus deep_causality_core deep_causality_data_structures deep_causality_discovery deep_causality_ethos deep_causality_fft deep_causality_haft deep_causality_macros deep_causality_metric deep_causality_multivector deep_causality_num deep_causality_physics deep_causality_rand deep_causality_sparse deep_causality_tensor
+      - name: cargo machete over every workspace crate
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The crate list comes from the workspace manifest via crates.sh 
+          source scripts/crates.sh
+          echo "Checking ${#DC_CRATE_DIRS[@]} crates for unused dependencies."
+          cargo machete "${DC_CRATE_DIRS[@]}"

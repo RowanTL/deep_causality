@@ -7,6 +7,72 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.1](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality_core-v0.14.0...deep_causality_core-v0.14.1) - 2026-10-28
+
+### Added
+
+- *(deep_causality_core)* Added remaining intervene trait implementations.
+
+## [0.14.0](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality_core-v0.13.2...deep_causality_core-v0.14.0) - 2026-10-09
+
+### Added
+
+- *(deep_causality_core)* add CausalFlow::alternate_context
+
+### Other
+
+- *(deep_causality_core)* [**breaking**] give CausalityError one constructor per variant
+
+## [0.13.2](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality_core-v0.13.1...deep_causality_core-v0.13.2) - 2026-09-29
+
+### Other
+
+- link-check the core-level crates; README_NO_STD for 11 core crates
+
+## [0.13.1](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality_core-v0.13.0...deep_causality_core-v0.13.1) - 2026-09-25
+
+### Other
+
+- Merge remote-tracking branch 'origin/main'
+- Commit message for the exclude change:
+
+## [0.13.0](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality_core-v0.12.1...deep_causality_core-v0.13.0) - 2026-09-23
+
+### Fixed
+
+- *(deep_causality_core)* removed dead code in the alias module.
+
+### Other
+
+- align READMEs, rustdoc and example comments with the code
+- edit all READMEs for clarity, concision and correctness
+- *(deep_causality_core)* regenerated SBOM.
+- *(context)* [**breaking**] own the context identifiers, store the edge relation, drop QuaternionSpace
+- *(context)* [**breaking**] make context an opt-in crate, drop the symbolic dimension
+- *(context)* [**breaking**] make context an opt-in crate, drop the symbolic dimension
+
+## [0.12.1](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality_core-v0.12.0...deep_causality_core-v0.12.1) - 2026-09-15
+
+### Other
+
+- updated the following local packages: deep_causality_haft
+
+## [0.12.0](https://github.com/marvin-hansen/deep_causality/compare/deep_causality_core-v0.11.2...deep_causality_core-v0.12.0) - 2026-09-08
+
+### Fixed
+
+- *(Bazel)* align crate features with cargo's resolution and recover 161 unrun tests
+
+### Other
+
+- *(Cargo)* Updated metadata in all crates.
+- trigger holesale auto-release.
+- *(cargo)* hoist every dependency into [workspace.dependencies]
+- *(bazel)* merge test BUILD files and derive deps from Cargo
+- *(deep_causality_haft)* [**breaking**] remove the HKT Constraint system and the Satisfies marker
+- *(openspec)* Updated inbound links to archived notes
+- consolidate the mathematics crates under deep_causality_unified_math/
+
 ## [0.11.1](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality_core-v0.11.0...deep_causality_core-v0.11.1) - 2026-07-14
 
 ### Added

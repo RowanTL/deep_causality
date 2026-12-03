@@ -11,7 +11,7 @@ cargo run --release -p deep_causality_cfd --example qtt_rank_study
 
 **What it tests.** The Tier-B shock-capturing plan rests on one load-bearing assumption: *the
 reentry flowfield is low tensor-train rank, so a `2^L` grid costs `O(χ²·L)`.* This example measures
-the actual QTT bond dimension of shock-like profiles with the real codec (`quantize` / `quantize_2d`
+the QTT bond dimension of shock-like profiles with the real codec (`quantize` / `quantize_2d`
 plus TT-SVD) and settles whether that assumption holds.
 
 **Findings (gated, exit nonzero on regression).**
@@ -36,7 +36,7 @@ plus TT-SVD) and settles whether that assumption holds.
 **Conclusion.** The low-rank property is **not** automatic, but it **is** achievable by construction
 through a shock-aligned or body-fitted coordinate. Tier-B must commit to such a coordinate, meaning
 singularity confinement, rather than capturing on a fixed Cartesian grid. Analysis:
-`openspec/notes/plasma-blackout/gap-2/`.
+`openspec/notes/archive/cfd-plasma-blackout/gap-2/`.
 
 **Caveats.** This measures *static* representability of frozen analytic profiles in isolation, with
 the codec's block bit-ordering. It does not test a live marched solution, which is `qtt_rank_dynamic`,

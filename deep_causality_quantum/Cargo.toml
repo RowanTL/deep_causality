@@ -1,10 +1,12 @@
 [package]
 name = "deep_causality_quantum"
-version = "0.1.0"
+version = "0.5.1"
 edition = { workspace = true }
 rust-version = { workspace = true }
 license = { workspace = true }
-repository = "https://github.com/deepcausality/deep_causality.rs"
+repository = { workspace = true }
+homepage = { workspace = true}
+
 authors = ["Marvin Hansen <marvin.hansen@gmail.com>"]
 description = "Quantum causal models on the causal monad: quantum-information kernels, gates, and the operator layer for DeepCausality."
 documentation = "https://docs.rs/deep_causality"
@@ -19,63 +21,174 @@ exclude = [
     "MODULE.bazel",
     ".bazelignore",
     ".bazelrc",
-    "tests/**/*",
     "papers/*",
 ]
-
-# Do not publish to crates.io
-publish = false
 
 [package.metadata.docs.rs]
 all-features = true
 
 [features]
-default = []
+default = [
+    "std",
+    "qcm",
+    "dem"
+]
+std = [
+    "alloc", "deep_causality_algebra/std",
+    "deep_causality_core/std",
+    "deep_causality_haft/std",
+    "deep_causality_homology/std",
+    "deep_causality_linear/std",
+    "deep_causality_metric/std",
+    "deep_causality_multivector/std",
+    "deep_causality_num/std",
+    "deep_causality_num_complex/std",
+    "deep_causality_num_rational/std",
+    "deep_causality_stats/std",
+    "deep_causality_tensor/std",
+    "deep_causality_uncertain?/std"
+    ]
+alloc = [
+    "deep_causality_metric/alloc",
+    "deep_causality_uncertain?/alloc"
+    ]
+no-std = [
+    "alloc",
+    "deep_causality_algebra/no-std",
+    "deep_causality_core/no-std",
+    "deep_causality_haft/no-std",
+    "deep_causality_homology/no-std",
+    "deep_causality_linear/no-std",
+    "deep_causality_metric/no-std",
+    "deep_causality_multivector/no-std",
+    "deep_causality_num/no-std",
+    "deep_causality_num_complex/no-std",
+    "deep_causality_num_rational/no-std",
+    "deep_causality_stats/no-std",
+    "deep_causality_tensor/no-std",
+    "deep_causality_uncertain?/no-std"
+    ]
+
+# The quantum causal-model slice: CausalStructure, the Markov freeze check and the
+# C3-exclusion faithfulness check. Pulls in `deep_causality` for the causal graph and
+# `ultragraph` for its traversal and cycle check. `deep_causality` is std-only, so
+# `qcm` implies `std` and is off on bare-metal builds. The
+# instrument context comes with it: its `deep_causality_context` dependency keeps
+# that crate's default `std` feature.
+qcm = [
+    "std",
+    "dep:deep_causality",
+    "dep:deep_causality_context",
+    "dep:deep_causality_context_store",
+    "dep:ultragraph",
+]
+# The Stim detector-error-model text constructor of `DemModel`. Implies `qcm` because the model
+# is carried on the causal graph; adds no dependency.
+dem = ["qcm"]
 # The emergent QPU seam: QpuSampler / ShotHistogram / the shots→Uncertain
 # bridges / qpu_effect / the in-process SimQpu. Off by default; adds no
 # network or async dependency.
 qpu = ["dep:deep_causality_uncertain"]
 
 [dependencies.deep_causality]
-path = "../deep_causality"
-version = "0.15"
+workspace = true
+optional = true
 
 [dependencies.deep_causality_algebra]
-path = "../deep_causality_algebra"
-version = "0.2"
+workspace = true
+
+[dependencies.deep_causality_context]
+workspace = true
+optional = true
+
+[dependencies.deep_causality_context_store]
+workspace = true
+optional = true
 
 [dependencies.deep_causality_core]
-path = "../deep_causality_core"
-version = "0.11.1"
+workspace = true
+
+[dependencies.deep_causality_homology]
+workspace = true
 
 [dependencies.deep_causality_haft]
-path = "../deep_causality_haft"
-version = "0.4"
+workspace = true
+
+[dependencies.deep_causality_linear]
+workspace = true
 
 [dependencies.deep_causality_metric]
-path = "../deep_causality_metric"
-version = "0.2"
+workspace = true
 
 [dependencies.deep_causality_multivector]
-path = "../deep_causality_multivector"
-version = "0.5"
+workspace = true
 
 [dependencies.deep_causality_num]
-path = "../deep_causality_num"
-version = "0.4"
+workspace = true
+
+[dependencies.deep_causality_num_rational]
+workspace = true
 
 [dependencies.deep_causality_num_complex]
-path = "../deep_causality_num_complex"
-version = "0.1"
+workspace = true
+
+[dependencies.deep_causality_stats]
+workspace = true
 
 [dependencies.deep_causality_tensor]
-path = "../deep_causality_tensor"
-version = "0.5"
+workspace = true
 
 [dependencies.deep_causality_uncertain]
-path = "../deep_causality_uncertain"
-version = "0.5"
+workspace = true
 optional = true
+
+[dependencies.ultragraph]
+workspace = true
+optional = true
+
+
+[[example]]
+name = "verification_v10_zeeman_field_map"
+path = "verification/sensing/verification_v10_zeeman_field_map.rs"
+required-features = ["qcm"]
+
+[[example]]
+name = "verification_v6_time_model"
+path = "verification/sensing/verification_v6_time_model.rs"
+required-features = ["qcm"]
+
+[[example]]
+name = "verification_v3_transverse_motion"
+path = "verification/sensing/verification_v3_transverse_motion.rs"
+required-features = ["qcm"]
+
+[[example]]
+name = "verification_v7_gradiometer_sweep"
+path = "verification/sensing/verification_v7_gradiometer_sweep.rs"
+required-features = ["qcm"]
+
+[[example]]
+name = "verification_v2_clipping"
+path = "verification/sensing/verification_v2_clipping.rs"
+required-features = ["qcm"]
+
+[[example]]
+name = "verification_v5_light_shift"
+path = "verification/sensing/verification_v5_light_shift.rs"
+required-features = ["qcm"]
+
+[[example]]
+name = "verification_v1_wavefront"
+path = "verification/sensing/verification_v1_wavefront.rs"
+required-features = ["qcm"]
+
+[[example]]
+name = "verification_v4_crosstalk"
+path = "verification/sensing/verification_v4_crosstalk.rs"
+required-features = ["qcm"]
+
+[dev-dependencies]
+deep_causality_topology = { path = "../deep_causality_unified_math/deep_causality_topology" }
 
 [lints]
 workspace = true

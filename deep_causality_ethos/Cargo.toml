@@ -3,16 +3,15 @@
 
 [package]
 name = "deep_causality_ethos"
-version = "0.2.10"
+version = "0.6.0"
 edition = { workspace = true }
 rust-version = { workspace = true }
 license = { workspace = true }
-readme = "../README.md"
+repository = { workspace = true }
+homepage = { workspace = true}
 
 description = "Programmable ethics for DeepCausality."
 documentation = "https://docs.rs/deep_causality"
-homepage = "https://deepcausality.com/about/"
-repository = "https://github.com/deepcausality/deep_causality.rs"
 keywords = ["causality", "causal-graph", "causal-reasoning", "graph"]
 authors = ["Marvin Hansen <marvin.hansen@gmail.com>"]
 categories = [
@@ -31,19 +30,19 @@ exclude = [
     "MODULE.bazel",
     ".bazelignore",
     ".bazelrc",
-    "tests/**/*",
     "papers/*",
 ]
 
 
 [dependencies.deep_causality]
-path = "../deep_causality"
-version = "0.15"
+workspace = true
+
+[dependencies.deep_causality_context]
+workspace = true
 
 [dependencies.ultragraph]
-path = "../ultragraph"
-version = "0.9"
-
+workspace = true
+features = ["default"]
 
 [lints]
 workspace = true

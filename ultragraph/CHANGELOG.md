@@ -7,6 +7,65 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.0](https://github.com/deepcausality-rs/deep_causality/compare/ultragraph-v0.9.9...ultragraph-v0.10.0) - 2026-10-28
+
+### Added
+
+- *(ultragraph)* [**breaking**] keyed edges, dynamic traversal and the projection view
+- *(ultragraph)* [**breaking**] permanent node positions across removal, freeze and unfreeze
+- *(ultragraph)* [**breaking**] bound every edge payload by EdgeKey
+- *(ultragraph)* depend on ultragraph_traits and re-export EdgeKey
+
+### Fixed
+
+- *(ultragraph)* CI review follow-ups to stable ids and keyed edges
+
+### Other
+
+- *(ultragraph)* CRUD, traversal and state-transition benchmarks; three-run baseline
+
+## [0.9.9](https://github.com/deepcausality-rs/deep_causality/compare/ultragraph-v0.9.8...ultragraph-v0.9.9) - 2026-09-29
+
+### Other
+
+- *(rand)* release deep_causality_rand 0.3.0" manually
+- link-check the core-level crates; README_NO_STD for 11 core crates
+
+## [0.9.8](https://github.com/deepcausality-rs/deep_causality/compare/ultragraph-v0.9.7...ultragraph-v0.9.8) - 2026-09-29
+
+### Fixed
+
+- *(deep_causality_physics)* build under no_std; gate topology behind a feature ([#816](https://github.com/deepcausality-rs/deep_causality/pull/816))
+
+## [0.9.7](https://github.com/deepcausality-rs/deep_causality/compare/ultragraph-v0.9.6...ultragraph-v0.9.7) - 2026-09-25
+
+### Other
+
+- Merge remote-tracking branch 'origin/main'
+- Commit message for the exclude change:
+
+## [0.9.6](https://github.com/deepcausality-rs/deep_causality/compare/ultragraph-v0.9.5...ultragraph-v0.9.6) - 2026-09-23
+
+### Other
+
+- edit all READMEs for clarity, concision and correctness
+- *(ultragraph)* regenerated SBOM.
+
+## [0.9.5](https://github.com/marvin-hansen/deep_causality/compare/ultragraph-v0.9.4...ultragraph-v0.9.5) - 2026-09-08
+
+### Fixed
+
+- *(Bazel)* align crate features with cargo's resolution and recover 161 unrun tests
+- *(unified_math)* close E3, add Adjunction::Error, and clear a review batch
+- *(deep_causality_homology)* correct a mis-versioned breaking change and 42 review findings
+
+### Other
+
+- trigger holesale auto-release.
+- *(cargo)* hoist every dependency into [workspace.dependencies]
+- *(bazel)* merge test BUILD files and derive deps from Cargo
+- consolidate the mathematics crates under deep_causality_unified_math/
+
 ## [0.9.3](https://github.com/deepcausality-rs/deep_causality/compare/ultragraph-v0.9.2...ultragraph-v0.9.3) - 2026-07-14
 
 ### Fixed

@@ -1,0 +1,142 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2023 - 2026. The DeepCausality Authors and Contributors. All Rights Reserved.
+ */
+
+//! Smearing algorithms for lattice gauge fields.
+//!
+//! Implements APE (Array Processor Experiment) smearing and Stout smearing
+//! to reduce ultraviolet fluctuations and enhance the signal of long-range physics.
+
+use super::utils::{alloc_slots, link_index};
+use crate::{GaugeGroup, LatticeGaugeField, TopologyError};
+use deep_causality_algebra::{ComplexField, DivisionAlgebra, Field, RealField};
+use deep_causality_num::{FromPrimitive, ToPrimitive};
+use std::fmt::Debug;
+// ============================================================================
+// Smearing Algorithms
+// ============================================================================
+
+/// Smearing parameters.
+#[derive(Debug, Clone)]
+pub struct SmearingParams<R> {
+    /// Smearing weight α (APE/HYP) or ρ (stout).
+    pub alpha: R,
+    /// Number of smearing iterations.
+    pub n_steps: usize,
+}
+
+impl<R: RealField + FromPrimitive> SmearingParams<R> {
+    /// Default APE smearing parameters.
+    pub fn ape_default() -> Self {
+        Self {
+            alpha: R::from_f64(0.45).unwrap(),
+            n_steps: 10,
+        }
+    }
+
+    /// Default stout smearing parameters.
+    pub fn stout_default() -> Self {
+        Self {
+            alpha: R::from_f64(0.12).unwrap(),
+            n_steps: 6,
+        }
+    }
+}
+
+impl<
+    G: GaugeGroup,
+    const D: usize,
+    M: Field + Copy + Default + PartialOrd + Debug + ComplexField<R> + DivisionAlgebra<R>,
+    R: RealField + FromPrimitive + ToPrimitive,
+    S: Clone,
+> LatticeGaugeField<G, D, M, R, S>
+{
+    /// Apply APE smearing to the gauge field.
+    ///
+    /// # Mathematics
+    ///
+    /// APE smearing replaces each link $U_\mu(x)$ with a projected average of itself
+    /// and its staples:
+    ///
+    /// $$U'_\mu(x) = \text{Proj}_{SU(N)}\left[ (1-\alpha) U_\mu(x) + \frac{\alpha}{2(D-1)} \sum_{\nu \neq \mu} S_{\mu\nu}(x) \right]$$
+    ///
+    /// where $S_{\mu\nu}$ is the sum of forward and backward staples in the $\mu-\nu$ plane.
+    ///
+    /// # Physics
+    ///
+    /// Smearing suppresses UV fluctuations (short-distance noise) while preserving
+    /// the long-distance physical content (IR properties). It is essential for:
+    /// - Improving signal-to-noise ratio in glueball/loop operators
+    /// - Defining topological charge on the lattice
+    ///
+    /// # Arguments
+    ///
+    /// * `params` - Smearing parameters ($\alpha$, number of steps)
+    ///
+    /// # Returns
+    ///
+    /// A new `LatticeGaugeField` with smeared links.
+    ///
+    /// # Errors
+    ///
+    /// Returns error if smearing computation fails.
+    pub fn try_smear(&self, params: &SmearingParams<R>) -> Result<Self, TopologyError>
+    where
+        M: Field + DivisionAlgebra<R> + ComplexField<R>,
+        R: RealField,
+    {
+        if D <= 1 {
+            return Err(TopologyError::LatticeGaugeError(
+                "Smearing requires D >= 2".to_string(),
+            ));
+        }
+
+        let mut current = self.clone();
+        let alpha = params.alpha;
+        let one = R::from_f64(1.0).ok_or_else(|| {
+            TopologyError::LatticeGaugeError("Failed to convert 1.0 to T".to_string())
+        })?;
+        let one_minus_alpha = one - alpha;
+        let staple_divisor = R::from_f64(2.0 * (D - 1) as f64).ok_or_else(|| {
+            TopologyError::LatticeGaugeError("Failed to convert staple divisor to T".to_string())
+        })?;
+        let staple_weight = alpha / staple_divisor;
+
+        // Convert scalars to M for matrix scaling
+        let one_minus_alpha_m = M::from_re_im(one_minus_alpha, R::zero());
+        let staple_weight_m = M::from_re_im(staple_weight, R::zero());
+
+        for _step in 0..params.n_steps {
+            let shape = *current.lattice.shape();
+            let mut new_links = alloc_slots(&shape);
+
+            for (edge, old_link) in current.iter_links() {
+                // The staple sum, daggered into the orientation of the link it is averaged with.
+                //
+                // `try_staple` returns the action-convention staple `V = U_ν(n+μ̂) U_μ†(n+ν̂)
+                // U_ν†(n)`, which runs from `n+μ̂` back to `n` so that `Tr(U_μ(n)·V)` closes the
+                // plaquette. APE smearing adds the staple to the link, which needs the two to
+                // share endpoints, so it wants `C = V† = U_ν(n) U_μ(n+ν̂) U_ν†(n+μ̂)`: the path
+                // from `n` to `n+μ̂` that goes around rather than straight along.
+                let staple = current.try_staple(&edge)?.dagger();
+
+                // Weighted combination: (1-α) U + (α/(2(D-1))) C
+                let weighted_old = old_link.scale(&one_minus_alpha_m);
+                let weighted_staple = staple.scale(&staple_weight_m);
+                let combined = weighted_old.add(&weighted_staple);
+
+                // Project to SU(N)
+                let projected = combined.project_sun().map_err(TopologyError::from)?;
+
+                if let Some(i) = link_index(&current.lattice, &edge) {
+                    new_links[i] = Some(projected);
+                }
+            }
+
+            current.links = new_links;
+        }
+
+        Ok(current)
+    }
+}

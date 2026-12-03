@@ -1,0 +1,50 @@
+[package]
+name = "deep_causality_file"
+version = "0.2.4"
+edition = { workspace = true }
+rust-version = { workspace = true }
+license = { workspace = true }
+repository = { workspace = true }
+homepage = { workspace = true}
+
+authors = ["Marvin Hansen <marvin.hansen@gmail.com>"]
+description = "File and receiver-data (RINEX GNSS SP3/CLK) loaders over the haft IO monad for DeepCausality"
+documentation = "https://docs.rs/deep_causality_file"
+categories = ["science", "filesystem"]
+keywords = ["gnss", "rinex", "sp3", "io", "deep-causality"]
+# Exclude all bazel files as these conflict with Bazel workspace when vendored.
+exclude = [
+    "*.bazel",
+    "*/*.bazel",
+    "*.bazel.*",
+    "BUILD",
+    "BUILD.bazel",
+    "MODULE.bazel",
+    ".bazelignore",
+    ".bazelrc",
+    "papers/*",
+    # Reads GNSS fixtures from examples/, which lie outside this package.
+    "tests/load_real_galileo.rs",
+]
+
+[dependencies.deep_causality_haft]
+workspace = true
+features = ["default"]
+
+[dependencies.deep_causality_num]
+workspace = true
+features = ["default"]
+
+[dependencies.deep_causality_algebra]
+workspace = true
+features = ["default"]
+
+[dependencies]
+# External dependencies
+chrono = { workspace = true }
+
+[dev-dependencies]
+deep_causality_tempfile ={ workspace = true }
+
+[lints]
+workspace = true

@@ -30,13 +30,13 @@ fn test_qubit_bernoulli_bridge() {
     let hist = SimQpu::new(0xC0FFEE).sample(&bell(), 4000).unwrap();
     // Qubit 0 is ~50/50 in a Bell state.
     let u = shots_to_qubit_bernoulli(&hist, 0).unwrap();
-    let p_true = u.estimate_probability(1000).unwrap();
+    let p_true = u.estimate_probability_from_entropy(1000).unwrap();
     assert!((0.4..0.6).contains(&p_true), "p(true) = {}", p_true);
 }
 
 #[test]
 fn test_bernoulli_bridge_rejects_empty_and_bad_index() {
-    let empty = CountHistogram::new(2);
+    let empty = CountHistogram::new(2).unwrap();
     assert!(shots_to_qubit_bernoulli(&empty, 0).is_err());
     let hist = SimQpu::new(1).sample(&bell(), 10).unwrap();
     assert!(shots_to_qubit_bernoulli(&hist, 2).is_err()); // only 2 measured qubits
@@ -55,13 +55,13 @@ fn test_observable_bridge_parity() {
         }
     })
     .unwrap();
-    let mean = obs.expected_value(1000).unwrap();
+    let mean = obs.expected_value_from_entropy(1000).unwrap();
     assert!((mean - 1.0).abs() < 1e-9, "parity mean = {}", mean);
 }
 
 #[test]
 fn test_observable_bridge_rejects_empty() {
-    let empty = CountHistogram::new(1);
+    let empty = CountHistogram::new(1).unwrap();
     assert!(shots_to_observable(&empty, |_| 0.0).is_err());
 }
 

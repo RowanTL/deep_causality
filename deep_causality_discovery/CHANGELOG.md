@@ -7,6 +7,79 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.5](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality_discovery-v0.7.4...deep_causality_discovery-v0.7.5) - 2026-12-01
+
+### Other
+
+- updated the following local packages: deep_causality_algorithms
+
+## [0.7.4](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality_discovery-v0.7.3...deep_causality_discovery-v0.7.4) - 2026-11-26
+
+### Other
+
+- Updated all Rust and web dependencies to the latest version.
+
+## [0.7.3](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality_discovery-v0.7.2...deep_causality_discovery-v0.7.3) - 2026-09-29
+
+### Other
+
+- *(rand)* release deep_causality_rand 0.3.0" manually
+
+## [0.7.2](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality_discovery-v0.7.1...deep_causality_discovery-v0.7.2) - 2026-09-29
+
+### Fixed
+
+- *(deep_causality_physics)* build under no_std; gate topology behind a feature ([#816](https://github.com/deepcausality-rs/deep_causality/pull/816))
+
+### Other
+
+- alloc-only check, std-only list, no_std port of algorithms
+
+## [0.7.1](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality_discovery-v0.7.0...deep_causality_discovery-v0.7.1) - 2026-09-23
+
+### Added
+
+- replace the tempfile dev-dependency with deep_causality_tempfile
+
+### Other
+
+- edit all READMEs for clarity, concision and correctness
+- *(deep_causality_discovery)* regenerated SBOM.
+
+## [0.7.0](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality_discovery-v0.6.0...deep_causality_discovery-v0.7.0) - 2026-09-15
+
+### Added
+
+- *(haft)* add the Collectable capability and implement it for the rank-1 witnesses
+
+### Other
+
+- *(unified_math)* [**breaking**] move the distributions from rand to stats
+
+## [0.6.0](https://github.com/marvin-hansen/deep_causality/compare/deep_causality_discovery-v0.5.2...deep_causality_discovery-v0.6.0) - 2026-09-08
+
+### Added
+
+- *(deep_causality_linear)* move the fixed-size dense forms in, and close the C4 adoption
+- *(homology,topology,quantum)* [**breaking**] close the last five QCL gaps
+
+### Fixed
+
+- *(deep_causality_unified_math)* close audited correctness holes across the unified_math stack
+- *(deep_causality_homology)* correct a mis-versioned breaking change and 42 review findings
+
+### Other
+
+- *(deep_causality_stats)* [**breaking**] centralize workspace statistics in the stats crate
+- *(Cargo)* Updated metadata in all crates.
+- trigger holesale auto-release.
+- *(bazel)* compile the 71 tests Cargo ran and Bazel never saw
+- *(cargo)* hoist every dependency into [workspace.dependencies]
+- *(bazel)* merge test BUILD files and derive deps from Cargo
+- *(bazel)* migrate to rules_rs and delete the vendored crate tree
+- *(deep_causality_haft)* [**breaking**] remove the HKT Constraint system and the Satisfies marker
+- consolidate the mathematics crates under deep_causality_unified_math/
+
 ## [0.5.1](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality_discovery-v0.5.0...deep_causality_discovery-v0.5.1) - 2026-07-14
 
 ### Added

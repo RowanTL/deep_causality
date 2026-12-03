@@ -7,6 +7,67 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality_ethos-v0.5.0...deep_causality_ethos-v0.6.0) - 2026-10-28
+
+### Added
+
+- *(deep_causality_ethos)* one relation per teloid pair
+- *(deep_causality_ethos)* TeloidRelation implements EdgeKey with the unit key
+
+### Fixed
+
+- *(ultragraph)* CI review follow-ups to stable ids and keyed edges
+
+## [0.5.0](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality_ethos-v0.4.1...deep_causality_ethos-v0.5.0) - 2026-10-09
+
+### Fixed
+
+- *(deep_causality_ethos)* [**breaking**] resolve conflicts in topological order and rank lexicographically
+
+### Other
+
+- *(deep_causality_ethos)* describe BaseTeloidStore's context as classical
+- *(deep_causality_ethos)* follow the context crate's geometry renames
+
+## [0.4.1](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality_ethos-v0.4.0...deep_causality_ethos-v0.4.1) - 2026-09-29
+
+### Added
+
+- lift context_store, uncertain and context to no_std
+
+## [0.4.0](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality_ethos-v0.3.0...deep_causality_ethos-v0.4.0) - 2026-09-23
+
+### Other
+
+- edit all READMEs for clarity, concision and correctness
+- *(deep_causality_ethos)* Improved documentation.
+- *(deep_causality_ethos)* regenerated SBOM.
+- *(deep_causality_context)* [**breaking**] make the scalar a parameter on every context node type
+- *(context)* [**breaking**] replace the value parameters with associated types
+- *(context)* [**breaking**] make context an opt-in crate, drop the symbolic dimension
+- *(context)* [**breaking**] make context an opt-in crate, drop the symbolic dimension
+
+## [0.3.0](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality_ethos-v0.2.12...deep_causality_ethos-v0.3.0) - 2026-09-15
+
+### Other
+
+- *(uncertain)* [**breaking**] migrate the consumers, and take the last lifetime off the scalar
+- *(uncertain)* [**breaking**] replace the global sample cache with a caller-owned session
+
+## [0.2.12](https://github.com/marvin-hansen/deep_causality/compare/deep_causality_ethos-v0.2.11...deep_causality_ethos-v0.2.12) - 2026-09-08
+
+### Fixed
+
+- *(Bazel)* align crate features with cargo's resolution and recover 161 unrun tests
+
+### Other
+
+- *(Cargo)* Updated metadata in all crates.
+- trigger holesale auto-release.
+- *(bazel)* compile the 71 tests Cargo ran and Bazel never saw
+- *(cargo)* hoist every dependency into [workspace.dependencies]
+- *(bazel)* merge test BUILD files and derive deps from Cargo
+
 ## [0.2.10](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality_ethos-v0.2.9...deep_causality_ethos-v0.2.10) - 2026-08-12
 
 ### Added

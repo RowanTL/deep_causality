@@ -4,7 +4,53 @@
  */
 use crate::feature_selection::mrmr::mrmr_error::MrmrError;
 use crate::mrmr::mrmr_utils;
+use alloc::string::ToString;
+use alloc::vec;
 use deep_causality_tensor::CausalTensor;
+
+#[test]
+fn pearson_large_offset_retains_affine_correlation() {
+    // A positive affine relationship has correlation one, independent of offset.
+    let tensor = CausalTensor::new(
+        vec![1e12, 3.0, 1e12 + 1.0, 5.0, 1e12 + 2.0, 7.0, 1e12 + 3.0, 9.0],
+        vec![4, 2],
+    )
+    .unwrap();
+    let (r, n) = mrmr_utils::pearson_correlation(&tensor, 0, 1).unwrap();
+    assert!((r - 1.0).abs() < 1e-14);
+    assert_eq!(n, 4.0);
+}
+
+#[test]
+fn pearson_infinity_is_a_calculation_error() {
+    let tensor = CausalTensor::new(vec![1.0, 2.0, 2.0, f64::INFINITY], vec![2, 2]).unwrap();
+    assert!(matches!(
+        mrmr_utils::pearson_correlation(&tensor, 0, 1),
+        Err(MrmrError::CalculationError(_))
+    ));
+}
+
+#[test]
+fn pearson_drops_a_nan_pair_rather_than_refusing_the_column() {
+    // mRMR's policy is **pairwise deletion**: a row with a missing or `NaN` entry drops out and
+    // the remaining rows are correlated. The `NaN` is converted to an absence before the call, so
+    // the statistics crate — which refuses a non-finite observation, as
+    // `pearson_infinity_is_a_calculation_error` above shows — never sees it.
+    //
+    // Without that conversion this column would be a `CalculationError` and mRMR would lose a
+    // feature to one bad cell. Nothing else in the suite had a `NaN`, so the conversion was
+    // unpinned even though the infinity case was.
+    let tensor = CausalTensor::new(
+        vec![1.0, 2.0, 2.0, 4.0, f64::NAN, 99.0, 4.0, 8.0],
+        vec![4, 2],
+    )
+    .unwrap();
+
+    let (r, n) = mrmr_utils::pearson_correlation(&tensor, 0, 1).unwrap();
+    assert_eq!(n, 3.0, "the NaN row is deleted, leaving three pairs");
+    // The surviving pairs are (1,2), (2,4), (4,8) — exactly proportional, so r = 1.
+    assert!((r - 1.0).abs() < 1e-14, "expected r = 1, got {r}");
+}
 
 #[test]
 fn test_pearson_correlation() {
@@ -111,4 +157,52 @@ fn test_f_statistic_index_out_of_bounds() {
         result.unwrap_err().to_string(),
         "Invalid input: Column index out of bounds"
     );
+}
+
+#[test]
+fn test_outranks_prefers_the_higher_score() {
+    assert!(mrmr_utils::outranks((5, 2.0), (1, 1.0)));
+    assert!(!mrmr_utils::outranks((1, 1.0), (5, 2.0)));
+}
+
+#[test]
+fn test_outranks_breaks_a_tie_by_the_lower_index() {
+    assert!(mrmr_utils::outranks((1, 3.0), (4, 3.0)));
+    assert!(!mrmr_utils::outranks((4, 3.0), (1, 3.0)));
+    assert!(!mrmr_utils::outranks((2, 3.0), (2, 3.0)));
+}
+
+#[test]
+fn test_outranks_selects_the_same_winner_in_every_comparison_order() {
+    // Three features tie at the top score. A parallel reduction may combine the pairs in any
+    // order, so every order has to select the lowest tied index.
+    let pairs = [(3, 0.5), (7, 2.0), (2, 2.0), (9, 2.0), (0, 1.0)];
+    let orders: [[usize; 5]; 4] = [
+        [0, 1, 2, 3, 4],
+        [4, 3, 2, 1, 0],
+        [1, 3, 0, 4, 2],
+        [3, 2, 4, 0, 1],
+    ];
+    for order in orders {
+        let winner = order
+            .iter()
+            .map(|&i| pairs[i])
+            .reduce(|best, c| {
+                if mrmr_utils::outranks(c, best) {
+                    c
+                } else {
+                    best
+                }
+            })
+            .unwrap();
+        assert_eq!(winner, (2, 2.0), "comparison order {order:?}");
+    }
+    // A right-leaning combination, as a reduction tree can produce.
+    let right = pairs
+        .iter()
+        .rev()
+        .copied()
+        .reduce(|acc, c| if mrmr_utils::outranks(acc, c) { acc } else { c })
+        .unwrap();
+    assert_eq!(right, (2, 2.0));
 }

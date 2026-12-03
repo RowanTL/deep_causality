@@ -22,7 +22,8 @@ use deep_causality_algorithms::brcd::brcd_config::{BrcdConfig, ConfigStrategy};
 use deep_causality_algorithms::brcd::brcd_mapconfig::find_map_configs;
 use deep_causality_algorithms::brcd::brcd_mec::mec_size;
 use deep_causality_algorithms::brcd::brcd_run;
-use deep_causality_rand::{Distribution, Normal, Rng, Xoshiro256};
+use deep_causality_rand::{Distribution, Rng, Xoshiro256};
+use deep_causality_stats::Normal;
 use deep_causality_tensor::CausalTensor;
 use deep_causality_topology::MixedGraph;
 
@@ -507,7 +508,7 @@ fn mapprune_accepts_du_above_full_path_cap() {
     // (uncapped) counter for the structure-only weight.
     let pruned = find_map_configs::<f64, (), _>(&cpdag, &[0], |g| {
         let aug = augmented_graph(g, &[0])?;
-        Ok(poly_mec_size::<f64, ()>(&aug))
+        poly_mec_size::<f64, ()>(&aug)
     })
     .expect("finder must accept du beyond the full-path cap");
     assert!(!pruned.configs.is_empty(), "expected >= 1 valid config");

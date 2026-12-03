@@ -1,0 +1,331 @@
+load("@crates//:defs.bzl", "aliases", "all_crate_deps", "lint_config")
+load("@rules_rs//rs:rust_library.bzl", "rust_library")
+load("@rules_rust//rust:defs.bzl", "rust_doc", "rust_doc_test", "rust_test_suite")
+
+# Bazel does not read Cargo features, so the default set is listed here once and shared by the
+# library, its docs and its doc tests. Without `std` the id maps fall back to `BTreeMap`.
+CRATE_FEATURES = [
+    "alloc",
+    "std",
+]
+
+rust_library(
+    name = "deep_causality_context",
+    srcs = glob([
+        "src/**",
+    ]),
+    aliases = aliases(),
+    crate_features = CRATE_FEATURES,
+    crate_root = "src/lib.rs",
+    lint_config = lint_config(),
+    tags = [
+        "context",
+        "data_structures",
+    ],
+    visibility = ["//visibility:public"],
+    deps = all_crate_deps(normal = True),
+)
+
+rust_doc(
+    name = "doc",
+    crate = ":deep_causality_context",
+    crate_features = CRATE_FEATURES,
+    tags = ["doc"],
+    visibility = ["//visibility:public"],
+)
+
+rust_doc_test(
+    name = "doc_test",
+    crate = ":deep_causality_context",
+    crate_features = CRATE_FEATURES,
+    tags = ["doc-test"],
+    visibility = ["//visibility:public"],
+)
+
+###############################################################################
+# TESTS
+###############################################################################
+rust_test_suite(
+    name = "ctx_types_data_tests",
+    srcs = glob([
+        "tests/types/context_node_types/data/*_tests.rs",
+    ]),
+    tags = [
+        "context_types_tests",
+        "unit-test",
+    ],
+    visibility = ["//visibility:public"],
+    deps = [
+        # Crate to test
+        ":deep_causality_context",
+    ] + all_crate_deps(
+        normal = True,
+        normal_dev = True,
+    ),
+)
+
+rust_test_suite(
+    name = "ctx_types_data_uncertain_tests",
+    srcs = glob([
+        "tests/types/context_node_types/data_uncertain/*_tests.rs",
+    ]),
+    tags = [
+        "context_types_tests",
+        "unit-test",
+    ],
+    visibility = ["//visibility:public"],
+    deps = [
+        # Crate to test
+        ":deep_causality_context",
+    ] + all_crate_deps(
+        normal = True,
+        normal_dev = True,
+    ),
+)
+
+rust_test_suite(
+    name = "ctx_types_root_tests",
+    srcs = glob([
+        "tests/types/context_node_types/root/*_tests.rs",
+    ]),
+    tags = [
+        "context_types_tests",
+        "unit-test",
+    ],
+    visibility = ["//visibility:public"],
+    deps = [
+        # Crate to test
+        ":deep_causality_context",
+    ] + all_crate_deps(
+        normal = True,
+        normal_dev = True,
+    ),
+)
+
+rust_test_suite(
+    name = "ctx_space_types_tests",
+    srcs = glob([
+        "tests/types/context_node_types/space/**/*_tests.rs",
+    ]),
+    tags = [
+        "context_types_tests",
+        "unit-test",
+    ],
+    visibility = ["//visibility:public"],
+    deps = [
+        # Crate to test
+        ":deep_causality_context",
+    ] + all_crate_deps(
+        normal = True,
+        normal_dev = True,
+    ),
+)
+
+rust_test_suite(
+    name = "ctx_space_time_types_tests",
+    srcs = glob([
+        "tests/types/context_node_types/space_time/**/*_tests.rs",
+    ]),
+    tags = [
+        "context_types_tests",
+        "unit-test",
+    ],
+    visibility = ["//visibility:public"],
+    deps = [
+        # Crate to test
+        ":deep_causality_context",
+    ] + all_crate_deps(
+        normal = True,
+        normal_dev = True,
+    ),
+)
+
+rust_test_suite(
+    name = "ctx_time_types_tests",
+    srcs = glob([
+        "tests/types/context_node_types/time/**/*_tests.rs",
+    ]),
+    tags = [
+        "context_types_tests",
+        "unit-test",
+    ],
+    visibility = ["//visibility:public"],
+    deps = [
+        # Crate to test
+        ":deep_causality_context",
+    ] + all_crate_deps(
+        normal = True,
+        normal_dev = True,
+    ),
+)
+
+rust_test_suite(
+    name = "ctx_graph_types_tests",
+    srcs = glob([
+        "tests/types/context_types/context_graph/*_tests.rs",
+    ]),
+    tags = [
+        "context_types_tests",
+        "unit-test",
+    ],
+    visibility = ["//visibility:public"],
+    deps = [
+        # Crate to test
+        ":deep_causality_context",
+    ] + all_crate_deps(
+        normal = True,
+        normal_dev = True,
+    ),
+)
+
+rust_test_suite(
+    name = "ctx_types_contextoid_tests",
+    srcs = glob([
+        "tests/types/context_types/contextoid/*_tests.rs",
+    ]),
+    tags = [
+        "context_types_tests",
+        "unit-test",
+    ],
+    visibility = ["//visibility:public"],
+    deps = [
+        # Crate to test
+        ":deep_causality_context",
+    ] + all_crate_deps(
+        normal = True,
+        normal_dev = True,
+    ),
+)
+
+rust_test_suite(
+    name = "error_types_tests",
+    srcs = glob([
+        "tests/errors/*_tests.rs",
+    ]),
+    tags = [
+        "error_tests",
+        "unit-test",
+    ],
+    visibility = ["//visibility:public"],
+    deps = [
+        # Crate to test
+        ":deep_causality_context",
+    ] + all_crate_deps(
+        normal = True,
+        normal_dev = True,
+    ),
+)
+
+rust_test_suite(
+    name = "traits_adjustable",
+    srcs = glob([
+        "tests/traits/adjustable/*_tests.rs",
+    ]),
+    tags = [
+        "trait_tests",
+        "unit-test",
+    ],
+    visibility = ["//visibility:public"],
+    deps = [
+        # Crate to test
+        ":deep_causality_context",
+    ] + all_crate_deps(
+        normal = True,
+        normal_dev = True,
+    ),
+)
+
+rust_test_suite(
+    name = "extensions_tests",
+    srcs = glob([
+        "tests/extensions/**/*_tests.rs",
+    ]),
+    tags = [
+        "extension_tests",
+        "unit-test",
+    ],
+    visibility = ["//visibility:public"],
+    deps = [
+        # Crate to test
+        ":deep_causality_context",
+    ] + all_crate_deps(
+        normal = True,
+        normal_dev = True,
+    ),
+)
+
+rust_test_suite(
+    name = "traits_storable",
+    srcs = glob([
+        "tests/traits/storable/*_tests.rs",
+    ]),
+    tags = [
+        "trait_tests",
+        "unit-test",
+    ],
+    visibility = ["//visibility:public"],
+    deps = [
+        # Crate to test
+        ":deep_causality_context",
+    ] + all_crate_deps(
+        normal = True,
+        normal_dev = True,
+    ),
+)
+
+rust_test_suite(
+    name = "alias_tests",
+    srcs = glob([
+        "tests/alias/*_tests.rs",
+    ]),
+    tags = [
+        "alias_tests",
+        "unit-test",
+    ],
+    visibility = ["//visibility:public"],
+    deps = [
+        # Crate to test
+        ":deep_causality_context",
+    ] + all_crate_deps(
+        normal = True,
+        normal_dev = True,
+    ),
+)
+
+rust_test_suite(
+    name = "ctx_types_context_store_tests",
+    srcs = glob([
+        "tests/types/context_types/context_store/*_tests.rs",
+    ]),
+    tags = [
+        "context_types_tests",
+        "unit-test",
+    ],
+    visibility = ["//visibility:public"],
+    deps = [
+        # Crate to test
+        ":deep_causality_context",
+    ] + all_crate_deps(
+        normal = True,
+        normal_dev = True,
+    ),
+)
+
+rust_test_suite(
+    name = "utils_tests",
+    srcs = glob([
+        "tests/utils_test/*_tests.rs",
+    ]),
+    tags = [
+        "unit-test",
+        "utils_tests",
+    ],
+    visibility = ["//visibility:public"],
+    deps = [
+        # Crate to test
+        ":deep_causality_context",
+    ] + all_crate_deps(
+        normal = True,
+        normal_dev = True,
+    ),
+)

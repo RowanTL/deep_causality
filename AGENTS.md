@@ -14,7 +14,7 @@ Tone: Be respectful regardless of agreement. Its okay to disagree, correct, and 
 
 ## Golden Rules
 
-1) Never ever git commit. Prepare a commit message and ask the user t0 commit.
+1) Never ever git commit. Prepare a commit message and ask the user to commit.
 2) Never ever delete files or folders. Ask the user for permission.
 
 file mv and git mv (preserves history) is generally authorized.
@@ -22,6 +22,10 @@ file mv and git mv (preserves history) is generally authorized.
 ## Behavioral Guidelines
 
 These guidelines favor correctness, clarity, and minimal diffs over speed. For trivial tasks, use judgment.
+
+1) check claims against the tree before writing them into docs or specs
+2) document what the code does, not its history or justification; 
+3) a negative control that returns zero may mean the control is miscalibrated,
 
 ### 1. Think Before You Code
 
@@ -169,29 +173,66 @@ This project, `deep_causality`, is a Rust-based monorepo for a computational cau
 context-aware causal reasoning over complex multi-stage causality models. The library is designed for dynamic systems
 where time is not linear, causal rules can change, and context is dynamic.
 
-The core of the library is built on the idea of "Causality is a spacetime-agnostic functional dependency."
-It uses three main components:
-
-* **Causaloid:** A self-contained unit of causality.
-* **Context:** An explicit environment (a hypergraph) where Causaloids operate.
-* **Effect Ethos:** A programmable layer for verifying operational rules.
-
 ## Project Structure
 
-The project is a monorepo containing 27 library crates:
+The project is a monorepo containing 34 library crates.
+
+### Directory layout
+
+Thirteen crates sit at the repository root. The **seventeen mathematics crates live under
+`deep_causality_unified_math/`** and the **four utility crates under
+`deep_causality_utils/`**, one directory per crate:
+
+```
+deep_causality_unified_math/deep_causality_{algebra, calculus, fft, haft, homology,
+                                            linear, metric, multivector, num, num_complex,
+                                            num_dual, num_rational, rand, stats, tensor,
+                                            topology, uncertain}
+
+deep_causality_utils/deep_causality_{ast, file, par, tempfile}
+```
+
+Package names are unchanged, so every `use` statement, every `cargo -p <name>` and every crates.io
+entry reads exactly as before. Only paths moved: a Cargo path dependency into one of the seventeen is
+`../deep_causality_unified_math/deep_causality_x` and into one of the four is
+`../deep_causality_utils/deep_causality_x`; the Bazel labels are
+`//deep_causality_unified_math/deep_causality_x` and `//deep_causality_utils/deep_causality_x`.
+The crates that stayed at the root are `deep_causality`, `_algorithms`, `_cfd`, `_context`,
+`_context_store`, `_core`, `_data_structures`, `_discovery`, `_ethos`, `_physics`, `_quantum`,
+`ultragraph` and `ultragraph_traits`.
+
+The groupings below are conceptual and cut across that split: `metric` is filed under Core, `haft`
+under Functional Programming, and `homology` and `topology` under Topology and Physics, but all
+four live in `deep_causality_unified_math/`. `ast`, `file`, `par` and `tempfile` are filed under
+Core and Data Structures but live in `deep_causality_utils/`: none of the four is mathematics.
+`ast`, `file` and `par` are each used by crates on both sides of the split; `tempfile` is a
+test-only dependency.
 
 ### Core Crates
 * `deep_causality`: Computational causality library. Provides causality graph, collections, context and causal reasoning.
+* `deep_causality_context`: The context layer — the `Context` hypergraph, its contextoids, the
+  context node types (data, space, time, spacetime) and the contextuable traits. Separate from
+  `deep_causality` so context is an opt-in dependency: reasoning without context costs nothing, and
+  a model that needs context declares this crate. Persists through `deep_causality_context_store`:
+  `Storable`, `ContextStore`, `Context::snapshot`, `restore` and `apply`.
+* `deep_causality_context_store`: The persistence contract for the context — the records a
+  `Context` projects onto, the `ContextStorage` trait a backend implements, the optional
+  `ContextStorageStream` and `Substrate` traits, and an in-memory backend under `utils_test`.
+  Depends on `ultragraph_traits` alone, so that `RelationKind` implements `EdgeKey` where it is
+  declared; a backend links these two crates and nothing else.
 * `deep_causality_core`: Core types for the deep_causality crate.
 * `deep_causality_ast`: AST data structure for the deep_causality crate.
-* `deep_causality_macros`: Custom code generation macros for DeepCausality (_deprecated_).
 * `deep_causality_metric`: Foundational metric signatures used acros tensor, multivector, and physics. 
 * `deep_causality_par`: Shared parallelism primitives (the `MaybeParallel` marker) used across the compute crates.
 
 ### Data Structure Crates
 * `deep_causality_data_structures`: Data structures for deep_causality (sliding-window, grid-array).
 * `deep_causality_file`: File and receiver-data (RINEX GNSS SP3/CLK) loaders over the haft IO monad.
+* `deep_causality_tempfile`: Scratch files and directories removed on drop, std only. No
+  dependencies; the test suites use it for temporary paths.
 * `ultragraph`: Hypergraph data structure used as a backend in deep_causality.
+* `ultragraph_traits`: The `EdgeKey` trait that identifies an edge payload in `ultragraph`, so a
+  crate declaring a payload implements it without depending on the graph. No dependencies.
 
 ### Algorithm and Discovery Crates
 * `deep_causality_algorithms`: Computational causality algorithms (SURD, MRMR) and utils.
@@ -204,9 +245,14 @@ The project is a monorepo containing 27 library crates:
 * `deep_causality_num`: Numerical traits and utils (casts, identity, float, integer) used across all crates.
 * `deep_causality_num_complex`: Complex, quaternion, and octonion number types.
 * `deep_causality_num_dual`: Dual number type (forward-mode automatic differentiation).
-* `deep_causality_rand`: Random number generator and statistical distributions.
-* `deep_causality_sparse`: Sparse matrix data structure (CSR format) for deep_causality.
-* `deep_causality_tensor`: Tensors 
+* `deep_causality_num_rational`: Exact rational number type over the integers.
+* `deep_causality_rand`: Entropy — generators, the word and Boolean draws, range sampling, Sobol.
+  States no distribution.
+* `deep_causality_stats`: Statistical distributions, densities, moments and estimators.
+* `deep_causality_linear`: Linear algebra — sparse (CSR), dense and bit-packed 𝔽₂ matrices, vectors,
+  eliminations, decompositions, conjugate gradient, and an exact integer path.
+* `deep_causality_tensor`: N-index tensors, broadcasting, Einstein summation, and the
+  tensor-train stack. Its rank-2 decompositions delegate to `deep_causality_linear`.
 * `deep_causality_multivector`: Multivector implementation for geometric algebra.
 * `deep_causality_uncertain`: A first-order type for uncertain programming.
 
@@ -215,17 +261,30 @@ The project is a monorepo containing 27 library crates:
 * `deep_causality_ethos`: Programmable ethics for DeepCausality.
 
 ### Topology and Physics Crates
+* `deep_causality_homology`: Chain complexes, boundary operators, and homology over a chosen
+  coefficient field. No geometry: a quantum code is a chain complex with no cells.
 * `deep_causality_topology`: Topological data structures (complexes, manifolds, differential geometry).
 * `deep_causality_physics`: Standard library of physics formulas and engineering primitives.
-* `deep_causality_cfd`: Computational fluid dynamics solvers and the Flow DSL (`publish = false`).
+* `deep_causality_quantum`: Quantum types — density matrices, channels, gates — over the complex tower.
+* `deep_causality_cfd`: Computational fluid dynamics solvers and the Flow DSL.
 
 ## Project Dependencies
 
-Scope: the 24 library crates that are workspace members. Example crates (`examples/*`),
-vendored third-party crates (`thirdparty/crates/*`), and `yanked/*` are excluded.
-`deep_causality_effects` exists on disk but is **not** a workspace member, so it is omitted.
-`deep_causality_macros` is a member but deprecated and has no dependents.
-`deep_causality_cfd` is a member but marked `publish = false` (not released to crates.io).
+Scope: the 34 library crates that are workspace members. Example crates (`examples/*`)
+and `yanked/*` are excluded. Third-party crates are resolved from the registry by
+rules_rs into `@crates`; there is no vendored source tree.
+`deep_causality_effects`, `deep_causality_macros` and `deep_causality_sparse` were moved to
+`yanked/` and are no longer workspace members, so all three are omitted. `deep_causality_sparse`
+is published as 0.2.6, which exports nothing and depends on nothing; its contents live in
+`deep_causality_linear`.
+
+The tier block below is derived from the `[dependencies]` tables of each member's
+`Cargo.toml`, dev- and build-dependencies excluded. `scripts/crates.sh` reads the
+same source for the build scripts, so a crate added to the workspace appears in both
+without an edit here. After adding a crate or changing a dependency, re-derive the tiers from
+the `Cargo.toml` files and update this block and the tier block in
+`deep_causality_unified_math/README.md` by hand.
+`deep_causality_cfd` was released to crates.io as 0.1.0 on 2026-08-12.
 
 ### Internal Dependencies
 
@@ -236,96 +295,129 @@ dependency. Dev/test/bench-only dependencies are shown separately below.
 ```
 Tier 0 — Foundational (no internal runtime dependencies)
   deep_causality_ast
-  deep_causality_haft
+  deep_causality_data_structures
   deep_causality_metric
   deep_causality_num
   deep_causality_par
-  deep_causality_data_structures
-  ultragraph
+  deep_causality_tempfile
+  ultragraph_traits
 
 Tier 1
-  deep_causality_core        → deep_causality_haft
-  deep_causality_algebra     → deep_causality_num
+  deep_causality_algebra       → deep_causality_num
+  deep_causality_context_store → ultragraph_traits
+  ultragraph                   → ultragraph_traits
 
-Tier 2 (number types layered on the algebra trait tower)
-  deep_causality_num_complex → deep_causality_num, deep_causality_algebra
-  deep_causality_num_dual    → deep_causality_num, deep_causality_algebra
-
-  deep_causality_calculus    → deep_causality_haft, deep_causality_num, deep_causality_algebra,
-                               deep_causality_num_dual
-  deep_causality_fft         → deep_causality_num, deep_causality_par, deep_causality_algebra,
-                               deep_causality_num_complex
-  deep_causality_file        → deep_causality_haft, deep_causality_num, deep_causality_algebra
-  deep_causality_rand        → deep_causality_num, deep_causality_algebra
-  deep_causality_tensor      → deep_causality_ast, deep_causality_haft, deep_causality_num,
-                               deep_causality_algebra, deep_causality_num_complex, deep_causality_num_dual
-  deep_causality_sparse      → deep_causality_num, deep_causality_haft, deep_causality_algebra,
-                               deep_causality_tensor (opt)
-  deep_causality_multivector → deep_causality_haft, deep_causality_num, deep_causality_tensor,
-                               deep_causality_metric, deep_causality_algebra, deep_causality_num_complex
-  deep_causality_uncertain   → deep_causality_ast, deep_causality_num, deep_causality_rand,
-                               deep_causality_algebra
+Tier 2
+  deep_causality_haft         → deep_causality_algebra
+  deep_causality_num_rational → deep_causality_algebra, deep_causality_num
+  deep_causality_rand         → deep_causality_algebra, deep_causality_num
 
 Tier 3
-  deep_causality_topology    → deep_causality_num, deep_causality_haft, deep_causality_metric,
-                               deep_causality_tensor, deep_causality_multivector,
-                               deep_causality_sparse, deep_causality_rand,
-                               deep_causality_par, deep_causality_fft,
-                               deep_causality_algebra, deep_causality_num_complex
-  deep_causality             → deep_causality_ast, deep_causality_core,
-                               deep_causality_data_structures, deep_causality_haft,
-                               deep_causality_uncertain, ultragraph
+  deep_causality_core         → deep_causality_haft
+  deep_causality_file         → deep_causality_algebra, deep_causality_haft, deep_causality_num
+  deep_causality_linear       → deep_causality_algebra, deep_causality_haft, deep_causality_num
+  deep_causality_num_complex  → deep_causality_algebra, deep_causality_haft, deep_causality_num
+  deep_causality_num_dual     → deep_causality_algebra, deep_causality_haft, deep_causality_num
 
 Tier 4
-  deep_causality_algorithms  → deep_causality_num, deep_causality_rand,
-                               deep_causality_tensor, deep_causality_topology,
-                               deep_causality_par, deep_causality_algebra
-  deep_causality_physics     → deep_causality_calculus, deep_causality_core,
-                               deep_causality_haft, deep_causality_metric,
-                               deep_causality_multivector, deep_causality_num,
-                               deep_causality_sparse, deep_causality_tensor,
-                               deep_causality_topology, deep_causality_par,
-                               deep_causality_algebra, deep_causality_num_complex,
-                               deep_causality_num_dual, deep_causality_rand (opt)
-  deep_causality_ethos       → deep_causality, ultragraph
+  deep_causality_calculus     → deep_causality_algebra, deep_causality_haft, deep_causality_num,
+                                deep_causality_num_dual
+  deep_causality_fft          → deep_causality_algebra, deep_causality_num,
+                                deep_causality_num_complex, deep_causality_par
+  deep_causality_homology     → deep_causality_linear, deep_causality_num
+  deep_causality_stats        → deep_causality_algebra, deep_causality_linear, deep_causality_num,
+                                deep_causality_rand
 
 Tier 5
-  deep_causality_discovery   → deep_causality_algorithms, deep_causality_haft,
-                               deep_causality_num, deep_causality_tensor,
-                               deep_causality_algebra
-  deep_causality_cfd         → deep_causality_physics, deep_causality_topology,
-                               deep_causality_calculus, deep_causality_core,
-                               deep_causality_haft, deep_causality_num,
-                               deep_causality_tensor, deep_causality_par,
-                               deep_causality_fft, deep_causality_algebra,
-                               deep_causality_num_complex, deep_causality_num_dual,
-                               deep_causality_uncertain (opt)
+  deep_causality_tensor       → deep_causality_algebra, deep_causality_ast, deep_causality_haft,
+                                deep_causality_linear, deep_causality_num, deep_causality_stats
+  deep_causality_uncertain    → deep_causality_algebra, deep_causality_ast, deep_causality_haft,
+                                deep_causality_num, deep_causality_rand, deep_causality_stats
+
+Tier 6
+  deep_causality_context      → deep_causality_algebra, deep_causality_context_store,
+                                deep_causality_core, deep_causality_data_structures,
+                                deep_causality_metric, deep_causality_num, deep_causality_uncertain,
+                                ultragraph
+  deep_causality_multivector  → deep_causality_algebra, deep_causality_haft, deep_causality_linear,
+                                deep_causality_metric, deep_causality_num,
+                                deep_causality_num_complex, deep_causality_tensor
+
+Tier 7
+  deep_causality              → deep_causality_algebra, deep_causality_ast, deep_causality_context,
+                                deep_causality_core, deep_causality_data_structures,
+                                deep_causality_haft, deep_causality_uncertain, ultragraph
+  deep_causality_topology     → deep_causality_algebra, deep_causality_fft, deep_causality_haft,
+                                deep_causality_homology, deep_causality_linear,
+                                deep_causality_metric, deep_causality_multivector,
+                                deep_causality_num, deep_causality_num_complex, deep_causality_par,
+                                deep_causality_stats, deep_causality_tensor
+
+Tier 8
+  deep_causality_algorithms   → deep_causality_algebra, deep_causality_linear, deep_causality_num,
+                                deep_causality_par, deep_causality_rand, deep_causality_stats,
+                                deep_causality_tensor, deep_causality_topology (opt)
+  deep_causality_ethos        → deep_causality, deep_causality_context, ultragraph
+  deep_causality_physics      → deep_causality_algebra, deep_causality_core,
+                                deep_causality_haft, deep_causality_linear,
+                                deep_causality_metric, deep_causality_multivector,
+                                deep_causality_num, deep_causality_num_complex,
+                                deep_causality_num_dual, deep_causality_par, deep_causality_rand
+                                (opt), deep_causality_stats, deep_causality_tensor,
+                                deep_causality_topology (opt)
+  deep_causality_quantum      → deep_causality (opt), deep_causality_algebra,
+                                deep_causality_context (opt), deep_causality_context_store (opt),
+                                deep_causality_core, deep_causality_haft, deep_causality_homology,
+                                deep_causality_linear, deep_causality_metric,
+                                deep_causality_multivector, deep_causality_num,
+                                deep_causality_num_complex, deep_causality_num_rational,
+                                deep_causality_stats, deep_causality_tensor,
+                                deep_causality_uncertain (opt), ultragraph (opt)
+
+Tier 9
+  deep_causality_cfd          → deep_causality_algebra, deep_causality_calculus,
+                                deep_causality_core, deep_causality_fft, deep_causality_file,
+                                deep_causality_haft, deep_causality_linear, deep_causality_num,
+                                deep_causality_num_complex, deep_causality_num_dual,
+                                deep_causality_par, deep_causality_physics, deep_causality_tensor,
+                                deep_causality_topology, deep_causality_uncertain (opt)
+  deep_causality_discovery    → deep_causality_algebra, deep_causality_algorithms,
+                                deep_causality_haft, deep_causality_num, deep_causality_par,
+                                deep_causality_stats, deep_causality_tensor, deep_causality_topology
 ```
 
 Internal dev-only dependency (tests/benches, not part of any published runtime):
 * `deep_causality_rand` is a dev-dependency of `deep_causality_data_structures`,
-  `deep_causality_sparse`, `deep_causality_tensor`, and `ultragraph`.
+  `deep_causality_discovery`, `deep_causality_tensor`, and `ultragraph`.
+* `deep_causality_num_complex` and `deep_causality_num_rational` are dev-dependencies of
+  `deep_causality_linear`.
+* `deep_causality_num_complex` and `deep_causality_num_dual` are dev-dependencies of
+  `deep_causality_tensor`.
+* `deep_causality_calculus` is a dev-dependency of `deep_causality_physics`.
+* `deep_causality_topology` is a dev-dependency of `deep_causality_quantum`.
+* `deep_causality_tempfile` is a dev-dependency of `deep_causality_cfd`,
+  `deep_causality_discovery` and `deep_causality_file`.
 
 ### External Dependencies
 
 Only crates with at least one external (crates.io) runtime dependency are listed.
-The other 21 library crates have no external runtime dependencies.
+The other 27 library crates have no external runtime dependencies.
 
 | Crate | External dependency | Status |
 |-------|---------------------|--------|
 | `deep_causality_num` | `libm` | optional — `libm_math` / `no-std` feature |
-| `deep_causality_rand` | `getrandom`, `chacha20poly1305`, `zeroize` | all optional — `aead-random` / `os-random` features |
+| `deep_causality_rand` | `getrandom` | optional — `os-random` feature |
 | `deep_causality_algorithms` | `rayon` | optional — `parallel` feature |
 | `deep_causality_fft` | `rayon` | optional — `parallel` feature |
+| `deep_causality_topology` | `rayon` | optional — `parallel` feature |
 | `deep_causality_discovery` | `csv`, `parquet` | required (runtime) |
 | `deep_causality_file` | `chrono` | required (runtime) |
 
 External dev-only dependencies (tests/benches, not part of any published runtime):
 * `criterion` — benchmarks in `deep_causality`, `deep_causality_algorithms`,
   `deep_causality_cfd`, `deep_causality_data_structures`, `deep_causality_fft`,
-  `deep_causality_multivector`, `deep_causality_sparse`,
-  `deep_causality_tensor`, `deep_causality_uncertain`, `ultragraph`.
-* `tempfile` — `deep_causality_discovery` tests.
+  `deep_causality_multivector`, `deep_causality_tensor`, `deep_causality_uncertain`,
+  `ultragraph`.
 * `rusty-fork` — `deep_causality_uncertain` tests.
 
 
@@ -363,16 +455,71 @@ Only when multiple crate (3 or more) have changed at once, you run:
 
 To rebuild and test the entire repo
 
+## Code documentation
+
+1) Document what the code does; never its history or justification;
+2) Use clear and exact language
+3) Verify each statement against the actual code
+4) Explain only non-obvios aspects or decisions. 
+5) Keep it conscise, and correct. 
+
+
 ## Code testing
 
 You aim for one hundred percent test coverage of all added or edited code files.
 The only exception is if, for some reason, some code is impossible to reach. Then you skip testing that dead code.
 
+### Coverage is a floor
+
+Coverage says a line ran. It does not say a test would notice if that line were wrong, and the two
+come apart on exactly the code that matters most.
+
+The topological-charge normalization in `deep_causality_topology` was eight times too small. The
+line computing it ran 513 times across the suite. Every test of it used the identity gauge field,
+where the field strength is zero, so `q == 0` held for any constant whatsoever. Four true
+assertions, full coverage, and a wrong answer that survived until someone compared the docstring
+with the code.
+
+That failure has a shape, and it recurs: a test that pins a quantity only where the quantity
+vanishes, or only at one well-behaved input. Watch for it when a test
+
+- asserts a result is zero, and the suspected error is a factor or an offset,
+- uses only the identity, a diagonal, or a symmetric matrix, where several distinct quantities
+  coincide,
+- uses only one size, where an index expression degenerates. A `2x2` Cholesky has one off-diagonal
+  entry at `j = 0`, and there `a[i * n + j]` and `a[i * n - j]` are the same number.
+
+### Mutation testing
+
+`scripts/mutants.sh` runs `cargo mutants`, which changes one expression at a time and re-runs
+the tests. A mutant no test objects to is a decision nothing pins. It answers the question coverage
+cannot.
+
+Point it at code where a wrong constant or a flipped comparison yields a plausible number rather
+than a crash: numeric kernels, tolerance gates, index arithmetic. It is not a whole-workspace gate,
+because every mutant costs a build plus a test run and `deep_causality_unified_math/deep_causality_linear/src/algorithms` alone
+yields 1156 of them.
+
+Equivalent mutants — changes that cannot alter behaviour — belong in `.cargo/mutants.toml`, each
+with the measurement that settles it rather than an assertion that it is fine. A survivor not
+listed there is a real gap.
+
+Those entries are regular expressions matched against text that is itself full of regex
+metacharacters, and getting one wrong is silent both ways: an unescaped `+` or `*` matches nothing,
+an unescaped `||` matches everything, and `cargo mutants` reports neither. Escape them, and confirm
+the entry did what it claims with the `comm` check the file carries.
+
+An entry must also match no *more* than it argues for, which the same check shows. A pattern like
+`replace + with * in <function>` reads as one mutation and matches every `+` in that function,
+index arithmetic included. Two such entries once hid 32 mutants the suite was killing in order to
+excuse 5 it could not. Prefer a pattern that resolves to a single mutant; where none exists,
+describe the equivalence in prose and leave the mutant in the report.
+
 Code examples under `examples/*` are exempt from the coverage requirement. They are runnable demonstrations, not library code, and are verified by running them (`cargo run -p <crate> --example <name>`, or `bazel run //examples/<package>:<name>`) rather than by unit tests. Do not add test files or test modules for example binaries.
 
-Every `[[example]]` also needs a `rust_binary` in its owning package's `BUILD.bazel`, because Bazel does not read `Cargo.toml`. Two places declare examples: the packages under `examples/`, and the library crates carrying their own verification harnesses and studies (`deep_causality_cfd/verification` and `studies`, `deep_causality_algorithms/verification`, `deep_causality_haft/examples`, and others). In a library crate the example binaries sit below the `rust_library` under a `# Example binaries` comment and depend on `:<crate_name>`. A binary's `deps` list the crates that example's own sources reference, not the package-wide Cargo dependency set.
+Every `[[example]]` also needs a `rust_binary` in its owning package's `BUILD.bazel`, because Bazel does not read `Cargo.toml`. Two places declare examples: the packages under `examples/`, and the library crates carrying their own verification harnesses and studies (`deep_causality_cfd/verification` and `studies`, `deep_causality_algorithms/verification`, and others). In a library crate the example binaries sit below the `rust_library` under a `# Example binaries` comment and depend on `:<crate_name>`. A binary's `deps` list the crates that example's own sources reference, not the package-wide Cargo dependency set.
 
-`make check_examples` fails when a Cargo example has no Bazel target, across both locations. An example that is deliberately Cargo-only is listed in `build/scripts/check_examples.sh` with the reason recorded in the owning package's `BUILD.bazel`.
+`make check_examples` fails when a Cargo example has no Bazel target, across both locations. An example that is deliberately Cargo-only is listed in `scripts/check_examples.sh` with the reason recorded in the owning package's `BUILD.bazel`.
 
 An example that reads bundled data or records an output table resolves the path through a `manifest_dir()` helper rather than `env!("CARGO_MANIFEST_DIR")`. Under Bazel the compile-time manifest directory names a rustc sandbox that no longer exists when the binary runs, so the helper falls back to it only under Cargo and uses `BUILD_WORKSPACE_DIRECTORY` under `bazel run`. The helper lives in the example package's own lib (`paths::manifest_dir()`), or, for a library crate, in the shared example module next to the harnesses (`deep_causality_algorithms/verification/brcd/common.rs`) so it stays out of the published `src/`.
 
@@ -425,7 +572,7 @@ due to the particularities of modelling numerical properties in Rust.
 
 Every single test files must be registered to the correspoding mod file and that module must be registered with its higher up module. ensure the corrext #[cfg(test)] annotation is set for each registeres test file. 
 
-Also, ensure the folder modules are correctly declared in the Bazel configration undre crate_name/tests/BUILD.bazel. 
+Also, ensure the folder modules are correctly declared in the Bazel configration undre crate_name/BUILD.bazel. 
 
 The tests folder replicates the exact src folder structure, for for example:
 
@@ -480,10 +627,7 @@ Coding style:
 * Prefer functional style i.e. map, flatmap, filter when dealing with collections
 
 Safety and security style:
-* No `unsafe`. This is enforced repo-wide via `[workspace.lints.rust] unsafe_code = "forbid"` in the root `Cargo.toml`. Every crate opts in with `[lints]` and `workspace = true` in its own `Cargo.toml` — new crates MUST include this.
-* Exemptions are rare and must be documented. A crate that genuinely needs `unsafe` opts out with a local `[lints.rust] unsafe_code = "allow"` carrying a comment that explains the irreducible reason. The only current exemptions are:
-  * `deep_causality_rand` — CPU cycle-counter entropy (RDTSC / cntvct_el0) mixed into the `aead-random` CSPRNG seed for hardware-RNG backdoor resistance; no safe stable API exists.
-  * `deep_causality_multivector` and `deep_causality_topology` — HKT `fmap` pointer-cast standing in for `A == T`, working around a rustc type-equality limitation. To be removed when the compiler limitation is resolved or the HKT `fmap` is redesigned.
-  Do not add a new exemption without a documented, irreducible justification; prefer a safe redesign (e.g. a structure-preserving map, `AtomicU64` over `static mut`).
+* No `unsafe`. This is enforced repo-wide via `[workspace.lints.rust] unsafe_code = "forbid"` in the root `Cargo.toml`. All 50 workspace members opt in with `[lints]` and `workspace = true` in their own `Cargo.toml` — new crates MUST include this.
+* There are no exemptions. 
 * Avoid macros in all lib code i.e. everything under /src. However, macros for testing are permissible when using sparingly i.e. for bulk testing many types implementing the same trait. 
 * Avoid the introduction of external crates unless it is necessary for testing.

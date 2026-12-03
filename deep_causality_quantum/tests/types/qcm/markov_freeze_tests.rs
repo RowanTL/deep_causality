@@ -3,6 +3,8 @@
  * Copyright (c) 2023 - 2026. The DeepCausality Authors and Contributors. All Rights Reserved.
  */
 
+#![cfg(feature = "qcm")]
+
 use deep_causality::utils_test::test_utils;
 use deep_causality::{CausableGraph, CausalityGraphError, CausaloidGraph};
 use deep_causality_num_complex::Complex;
@@ -48,6 +50,35 @@ fn two_node_graph() -> CausaloidGraph<deep_causality::BaseCausaloid<f64, bool>> 
         .unwrap();
     g.add_edge(n0, n1).unwrap();
     g
+}
+
+/// Three causaloids with the edge 0 → 2, then the causaloid at 1 removed. Index 1 holds no
+/// causaloid below the live index 2, and `number_nodes()` is 2, so 2 is not below the count.
+fn chain_with_removed_middle() -> CausaloidGraph<deep_causality::BaseCausaloid<f64, bool>> {
+    let mut g = CausaloidGraph::new(0);
+    let n0 = g
+        .add_causaloid(test_utils::get_test_causaloid_deterministic(0))
+        .unwrap();
+    let n1 = g
+        .add_causaloid(test_utils::get_test_causaloid_deterministic(1))
+        .unwrap();
+    let n2 = g
+        .add_causaloid(test_utils::get_test_causaloid_deterministic(2))
+        .unwrap();
+    g.add_edge(n0, n2).unwrap();
+    g.remove_causaloid(n1).unwrap();
+    g
+}
+
+/// Two commuting factors, one on node 0 and one on node 2, both over leg 0.
+fn factors_on_0_and_2() -> (ProcessFactors<f64>, FactorSupports) {
+    let mut pf = ProcessFactors::<f64>::new();
+    pf.insert(0, sigma_z());
+    pf.insert(2, diag(2.0, 5.0));
+    let mut fs = FactorSupports::new();
+    fs.declare(0, &[0]);
+    fs.declare(2, &[0]);
+    (pf, fs)
 }
 
 // =============================================================================
@@ -315,10 +346,12 @@ fn test_freeze_builtin_check_failure_is_calculation_error() {
 
 #[test]
 fn test_freeze_rejects_c3_structure() {
-    // A graph whose input→output reachability is the canonical C₃ (K_{3,3} minus
-    // a perfect matching) must be rejected at freeze once the declared structure
-    // is supplied. Empty factors make the commutativity check trivially pass, so
-    // the abort is attributable to the C₃ faithfulness check.
+    // A graph whose input→output reachability is C₃ must be rejected at freeze
+    // once the declared structure is supplied. C₃ is the causal structure of two
+    // commuting CNOTs (van der Lugt & Lorenz, arXiv:2508.11762, Example 2.12):
+    // `A₁ ↛ B₃`, `A₃ ↛ B₁`, and influence between all other systems — seven edges.
+    // Empty factors make the commutativity check trivially pass, so the abort is
+    // attributable to the C₃ check.
     let mut g = CausaloidGraph::new(0);
     let nodes: Vec<usize> = (0..6)
         .map(|i| {
@@ -326,8 +359,8 @@ fn test_freeze_rejects_c3_structure() {
                 .unwrap()
         })
         .collect();
-    // inputs {0,1,2} → outputs {3,4,5}; the non-edges form the diagonal matching.
-    for (i, o) in [(0, 4), (0, 5), (1, 3), (1, 5), (2, 3), (2, 4)] {
+    // inputs {0,1,2} → outputs {3,4,5}; the non-edges are (0,5) and (2,3).
+    for (i, o) in [(0, 3), (0, 4), (1, 3), (1, 4), (1, 5), (2, 4), (2, 5)] {
         g.add_edge(nodes[i], nodes[o]).unwrap();
     }
 
@@ -383,7 +416,7 @@ fn test_freeze_admits_faithful_structure() {
 
 #[test]
 fn test_freeze_rejects_out_of_range_faithfulness_id() {
-    // An out-of-range declared output id must abort the freeze (CalculationError)
+    // A declared output id the graph never issued must abort the freeze (CalculationError)
     // and roll the graph back — the faithfulness derivation cannot be trusted.
     let mut g = two_node_graph();
     let mut pf = ProcessFactors::<f64>::new();
@@ -394,7 +427,7 @@ fn test_freeze_rejects_out_of_range_faithfulness_id() {
     fs.declare(1, &[0]);
 
     let inputs = [0usize];
-    let outputs = [99usize]; // out of range: the graph has 2 nodes
+    let outputs = [99usize]; // never issued: the graph has 2 nodes
     let err = freeze_quantum(
         &mut g,
         &[],
@@ -406,4 +439,143 @@ fn test_freeze_rejects_out_of_range_faithfulness_id() {
     .unwrap_err();
     assert!(matches!(err.0, QuantumErrorEnum::CalculationError(_)));
     assert!(!g.is_frozen());
+}
+
+#[test]
+fn test_freeze_rejects_a_faithfulness_id_at_a_removed_index_and_rolls_back() {
+    // Index 1 was removed: 1 < number_nodes() == 2, yet it holds no causaloid. The freeze is
+    // refused (CalculationError naming id 1) and rolled back, and the rollback keeps every
+    // position: 2 still holds its causaloid and 1 still holds none.
+    let mut g = chain_with_removed_middle();
+    let (pf, fs) = factors_on_0_and_2();
+    let inputs = [0usize];
+    let outputs = [1usize];
+    let err = freeze_quantum(
+        &mut g,
+        &[],
+        &pf,
+        &fs,
+        &CommutatorTolerance::default(),
+        Some((&inputs, &outputs)),
+    )
+    .unwrap_err();
+    match err.0 {
+        QuantumErrorEnum::CalculationError(msg) => assert!(msg.contains("id 1"), "{msg}"),
+        other => panic!("expected CalculationError, got {other:?}"),
+    }
+    assert!(!g.is_frozen());
+    assert!(g.contains_causaloid(2));
+    assert!(!g.contains_causaloid(1));
+}
+
+#[test]
+fn test_freeze_admits_a_faithfulness_id_at_a_live_index_above_number_nodes() {
+    // Index 1 was removed, so number_nodes() is 2 and the live index 2 is not below it. The
+    // declared output 2 is accepted, the freeze succeeds, and 2 keeps its position through it.
+    let mut g = chain_with_removed_middle();
+    let (pf, fs) = factors_on_0_and_2();
+    let inputs = [0usize];
+    let outputs = [2usize];
+    let report = freeze_quantum(
+        &mut g,
+        &[],
+        &pf,
+        &fs,
+        &CommutatorTolerance::default(),
+        Some((&inputs, &outputs)),
+    )
+    .unwrap();
+    assert!(g.is_frozen());
+    assert_eq!(g.number_nodes(), 2);
+    assert!(g.contains_causaloid(2));
+    assert!(!g.contains_causaloid(1));
+    // Both factors sit on leg 0, so their supports intersect in exactly one pair, (0, 2); the
+    // removed index 1 carries no factor and contributes no pair.
+    assert_eq!(report.tested_pairs(), 1);
+}
+
+// =============================================================================
+// Non-finite and extreme factors: the check fails safe.
+//
+// Task 6.8 was drafted to add a finiteness guard here, on the reasoning that an
+// overflowing Frobenius norm feeds `CommutatorTolerance::threshold` unguarded and
+// sends the threshold to infinity. That cause was removed upstream: `frobenius_norm`
+// now delegates to the scaled Euclidean norm, so it returns the true norm wherever
+// one is representable.
+//
+// What remains was measured rather than assumed, and no guard is warranted:
+//
+//   * The threshold is `safety · (norm_j·budget_k + norm_k·budget_j + 2γ·norm_j·norm_k)`,
+//     so it overflows only when its own true value is unrepresentable — and in that
+//     regime any finite commutator passes under the true value too, so the verdict
+//     does not change.
+//   * A non-finite factor makes the comparison `norm <= threshold` false, because
+//     every comparison against `NaN` is false. The pair is therefore *rejected*, which
+//     is the conservative direction.
+//
+// These tests pin that, so a later change cannot quietly turn a refusal into a pass.
+// =============================================================================
+
+#[test]
+fn test_a_nan_factor_is_rejected_rather_than_admitted() {
+    let mut pf = ProcessFactors::<f64>::new();
+    pf.insert(
+        0,
+        mat(vec![c(f64::NAN, 0.), c(0., 0.), c(0., 0.), c(1., 0.)], 2),
+    );
+    pf.insert(1, sigma_x());
+    let mut fs = FactorSupports::new();
+    fs.declare(0, &[0]);
+    fs.declare(1, &[0]);
+
+    let err = quantum_markov_check(&pf, &fs, &CommutatorTolerance::default()).unwrap_err();
+    assert!(
+        matches!(err.0, QuantumErrorEnum::CommutatorNonZero { .. }),
+        "a NaN factor must not be admitted; got {:?}",
+        err.0
+    );
+}
+
+#[test]
+fn test_an_infinite_factor_is_rejected_rather_than_admitted() {
+    let mut pf = ProcessFactors::<f64>::new();
+    pf.insert(
+        0,
+        mat(
+            vec![c(f64::INFINITY, 0.), c(0., 0.), c(0., 0.), c(1., 0.)],
+            2,
+        ),
+    );
+    pf.insert(1, sigma_x());
+    let mut fs = FactorSupports::new();
+    fs.declare(0, &[0]);
+    fs.declare(1, &[0]);
+
+    let err = quantum_markov_check(&pf, &fs, &CommutatorTolerance::default()).unwrap_err();
+    assert!(
+        matches!(err.0, QuantumErrorEnum::CommutatorNonZero { .. }),
+        "an infinite factor must not be admitted; got {:?}",
+        err.0
+    );
+}
+
+#[test]
+fn test_a_huge_but_finite_noncommuting_pair_is_still_rejected() {
+    // Entries at 1e200: the Frobenius norms are finite under the scaled form, and their
+    // product overflows the threshold. The pair genuinely does not commute, and the
+    // verdict is unchanged by that overflow.
+    let s = 1e200f64;
+    let mut pf = ProcessFactors::<f64>::new();
+    pf.insert(0, mat(vec![c(s, 0.), c(1., 0.), c(1., 0.), c(s, 0.)], 2));
+    pf.insert(1, mat(vec![c(s, 0.), c(0., 0.), c(0., 0.), c(-s, 0.)], 2));
+    let mut fs = FactorSupports::new();
+    fs.declare(0, &[0]);
+    fs.declare(1, &[0]);
+
+    let err = quantum_markov_check(&pf, &fs, &CommutatorTolerance::default()).unwrap_err();
+    assert!(
+        matches!(err.0, QuantumErrorEnum::CommutatorNonZero { .. }),
+        "got {:?}",
+        err.0
+    );
 }

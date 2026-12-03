@@ -3,14 +3,16 @@
 
 [package]
 name = "deep_causality_cfd"
-version = "0.1.0"
+version = "0.3.5"
 edition = { workspace = true }
 rust-version = { workspace = true }
 license = { workspace = true }
-repository = "https://github.com/deepcausality/deep_causality.rs"
+repository = { workspace = true }
+homepage = { workspace = true}
+
 authors = ["Marvin Hansen <marvin.hansen@gmail.com>"]
 description = "Counterfactual Computational fluid dynamics solvers and the Flow DSL."
-documentation = "https://docs.rs/deep_causality"
+documentation = "https://docs.rs/deep_causality_cfd"
 categories = ["science", "simulation"]
 keywords = ["cfd", "fluid-dynamics", "causality", "simulation"]
 # Benches are declared explicitly (one per solver), so they are not auto-discovered.
@@ -24,7 +26,6 @@ exclude = [
     "MODULE.bazel",
     ".bazelignore",
     ".bazelrc",
-    "tests/**/*",
     "papers/*",
 ]
 
@@ -39,10 +40,18 @@ std = [
     "deep_causality_core/std",
     "deep_causality_num/std",
     "deep_causality_algebra/std",
+    "deep_causality_linear/std",
     "deep_causality_num_complex/std",
     "deep_causality_num_dual/std",
     "deep_causality_physics/std",
+    "deep_causality_physics/topology",
+    "deep_causality_calculus/std",
+    "deep_causality_haft/std",
+    "deep_causality_tensor/std",
+    "deep_causality_par/std",
+    "deep_causality_fft/std",
     "dep:deep_causality_uncertain",
+    "deep_causality_uncertain/std",
 ]
 
 # CPU parallelism. Forwards to the topology crate's Rayon-backed DEC operator
@@ -57,69 +66,54 @@ parallel = [
 ]
 
 [dependencies.deep_causality_physics]
-path = "../deep_causality_physics"
-version = "0.8"
-default-features = false
+workspace = true
 
 [dependencies.deep_causality_calculus]
-path = "../deep_causality_calculus"
-version = "0.1"
+workspace = true
 
 [dependencies.deep_causality_core]
-path = "../deep_causality_core"
-version = "0.11"
+workspace = true
 
 [dependencies.deep_causality_file]
-path = "../deep_causality_file"
-version = "0.1"
+workspace = true
 
 [dependencies.deep_causality_haft]
-path = "../deep_causality_haft"
-version = "0.4"
+workspace = true
 
 [dependencies.deep_causality_num]
-path = "../deep_causality_num"
-version = "0.4"
+workspace = true
 
 [dependencies.deep_causality_algebra]
-path = "../deep_causality_algebra"
-version = "0.2"
+workspace = true
+
+[dependencies.deep_causality_linear]
+workspace = true
 
 [dependencies.deep_causality_num_complex]
-path = "../deep_causality_num_complex"
-version = "0.1"
+workspace = true
 
 [dependencies.deep_causality_num_dual]
-path = "../deep_causality_num_dual"
-version = "0.1"
+workspace = true
 
 [dependencies.deep_causality_tensor]
-path = "../deep_causality_tensor"
-version = "0.5"
+workspace = true
 
-# Std-only: the uncertain-inflow zone consumes `MaybeUncertain<R>` and its global
-# sample cache. Gated behind `std` so the `alloc`-only build stays uncertain-free.
 [dependencies.deep_causality_uncertain]
-path = "../deep_causality_uncertain"
-version = "0.5"
+workspace = true
 optional = true
 
 [dependencies.deep_causality_topology]
-path = "../deep_causality_topology"
-version = "0.7"
+workspace = true
 
 [dependencies.deep_causality_par]
-path = "../deep_causality_par"
-version = "0.1"
+workspace = true
 
 [dependencies.deep_causality_fft]
-path = "../deep_causality_fft"
-version = "0.1"
-default-features = false
+workspace = true
 
 [dev-dependencies]
-criterion = { version = "0.8" }
-tempfile = { version = "3", default-features = false }
+criterion = { workspace = true }
+deep_causality_tempfile = { workspace = true }
 
 [[bench]]
 name = "bench_dec_ns_march"
@@ -233,7 +227,7 @@ path = "studies/qtt_blend_metric/main.rs"
 name = "qtt_repin_marcher"
 path = "studies/qtt_repin_marcher/main.rs"
 
-# Plume rank + fork economics: the plasma-retropulsion de-risk study (roadmap M1 risks 2 + 3).
+# Plume rank + fork economics: the plasma-retropropulsion de-risk study (roadmap M1 risks 2 + 3).
 [[example]]
 name = "qtt_rank_plume"
 path = "studies/qtt_rank_plume/main.rs"

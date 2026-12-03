@@ -8,17 +8,17 @@ use crate::error::PhysicsError;
 use deep_causality_algebra::RealField;
 use deep_causality_metric::{LorentzianMetric, WestCoastMetric};
 use deep_causality_multivector::CausalMultiVector;
-use deep_causality_num::FromPrimitive;
+use deep_causality_num::{FromPrimitive, lift};
 use deep_causality_tensor::CausalTensor;
 use deep_causality_topology::{
-    BaseTopology, GaugeField, GaugeFieldWitness, Manifold, Simplex, SimplicialComplexBuilder,
+    BaseTopology, GaugeField, GaugeFieldOps, Manifold, Simplex, SimplicialComplexBuilder,
     SimplicialManifold, U1,
 };
 
 /// Blanket implementation of GaugeEmOps for GaugeField<U1, S, S> where S: Field + Float + TensorData
 impl<S> GaugeEmOps<S> for GaugeField<U1, S, S>
 where
-    S: RealField + FromPrimitive + From<f64> + Into<f64> + std::default::Default,
+    S: RealField + FromPrimitive + FromPrimitive + Into<f64> + std::default::Default,
 {
     fn from_fields(
         base: SimplicialManifold<S, S>,
@@ -113,7 +113,7 @@ where
         let b_vec = [bx, by, bz];
         // Use the topology method from the GaugeField to construct field strength from E/B vectors
         let field_strength =
-            GaugeFieldWitness::<S>::field_strength_from_eb_vectors(&e_vec, &b_vec, num_points);
+            GaugeFieldOps::<S>::field_strength_from_eb_vectors(&e_vec, &b_vec, num_points);
 
         GaugeField::new(base, metric, connection, field_strength)
             .map_err(|e| PhysicsError::TopologyError(e.to_string()))
@@ -189,7 +189,7 @@ where
         let e_sq = squared_magnitude_3d(&e);
         let b_sq = squared_magnitude_3d(&b);
 
-        let half: S = <S as From<f64>>::from(0.5);
+        let half: S = lift::<S>(0.5);
         Ok(half * (e_sq + b_sq))
     }
 
@@ -201,7 +201,7 @@ where
         let e_sq = squared_magnitude_3d(&e);
         let b_sq = squared_magnitude_3d(&b);
 
-        let half: S = <S as From<f64>>::from(0.5);
+        let half: S = lift::<S>(0.5);
         Ok(half * (e_sq - b_sq))
     }
 
@@ -230,7 +230,7 @@ where
         let b_sq = squared_magnitude_3d(&b);
 
         // F_uv F^uv = 2(B² - E²)
-        let two: S = <S as From<f64>>::from(2.0);
+        let two: S = lift::<S>(2.0);
         Ok(two * (b_sq - e_sq))
     }
 
@@ -239,7 +239,7 @@ where
         let b = self.magnetic_field()?;
 
         let e_dot_b = dot_product_3d(&e, &b);
-        let four: S = <S as From<f64>>::from(4.0);
+        let four: S = lift::<S>(4.0);
         Ok(-four * e_dot_b)
     }
 
@@ -287,7 +287,7 @@ where
 /// Computes the squared magnitude of a 3D vector (indices 2, 3, 4)
 fn squared_magnitude_3d<S>(mv: &CausalMultiVector<S>) -> S
 where
-    S: RealField + Clone + From<f64> + Default,
+    S: RealField + Clone + FromPrimitive + Default,
 {
     let data = mv.data();
     let x = data.get(2).cloned().unwrap_or_else(S::zero);
@@ -300,15 +300,20 @@ where
 /// Computes the magnitude of a 3D vector
 fn magnitude_3d<S>(mv: &CausalMultiVector<S>) -> S
 where
-    S: RealField + Clone + From<f64> + Default,
+    S: RealField + Clone + FromPrimitive + Default,
 {
     squared_magnitude_3d(mv).sqrt()
 }
 
 /// Computes the dot product of two 3D vectors
+/// **Kept** (unified-math-next task 6.10). This looks like a duplicate of
+/// `deep_causality_linear`'s inner product, and it is not: the operands are
+/// `CausalMultiVector`s, so this is geometric algebra rather than matrix algebra. Its home, if it
+/// ever moves, is `deep_causality_multivector` — which sits *above* `linear`, so moving it down
+/// would invert the dependency.
 fn dot_product_3d<S>(a: &CausalMultiVector<S>, b: &CausalMultiVector<S>) -> S
 where
-    S: RealField + Clone + From<f64> + Default,
+    S: RealField + Clone + FromPrimitive + Default,
 {
     let a_data = a.data();
     let b_data = b.data();
@@ -325,12 +330,14 @@ where
 }
 
 /// Computes the cross product of two 3D vectors
+/// **Kept**, for the reason given on [`dot_product_3d`]: the operands are multivectors, and the
+/// cross product is the Hodge dual of their wedge rather than a matrix operation.
 fn cross_product_3d<S>(
     a: &CausalMultiVector<S>,
     b: &CausalMultiVector<S>,
 ) -> Result<CausalMultiVector<S>, PhysicsError>
 where
-    S: RealField + Clone + From<f64> + Default,
+    S: RealField + Clone + FromPrimitive + Default,
 {
     let a_data = a.data();
     let b_data = b.data();

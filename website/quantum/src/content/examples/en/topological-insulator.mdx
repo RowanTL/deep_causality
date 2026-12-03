@@ -1,0 +1,58 @@
+---
+title: "A topological insulator"
+question: "Is this material's band topology trivial or not?"
+summary: "The Chern number of the Qi-Wu-Zhang model computed two independent ways: exact derivatives under quadrature, and a lattice sum of Berry flux. The routes agree to 1.2e-15."
+order: 15
+group: other
+command: "cargo run --release -p quantum_examples --example topological_insulator"
+usesCrate: false
+crates:
+  - deep_causality_algebra
+  - deep_causality_calculus
+  - deep_causality_core
+  - deep_causality_haft
+  - deep_causality_num
+  - deep_causality_num_complex
+  - deep_causality_tensor
+source: "examples/quantum_examples/topological_insulator"
+---
+
+The model is trivial for |u| > 2 and topological for |u| < 2, with Chern number +1 for 0 < u < 2
+and −1 for −2 < u < 0. The Chern number is an integer that stays fixed however the material is
+deformed, and it changes only when the gap closes.
+
+The example computes it by two routes that share only the d-vector. One differentiates and never
+forms a spinor. The other forms spinors and never differentiates.
+
+## Two independent routes agree to 1.2e-15
+
+```text
+     u    | C (quadrature) | C (Wilson loop) |  C  | phase
+  --------+----------------+-----------------+-----+------------------------
+     3.0  |      0.000000  |      -0.000000  | +0  | trivial (|u| > 2)
+     1.0  |      1.000000  |       1.000000  | +1  | topological (0 < u < 2)
+    -1.0  |     -1.000000  |      -1.000000  | -1  | topological (-2 < u < 0)
+
+Agreement
+  largest gap between the two routes      1.190e-15
+  largest departure from an integer       1.190e-15
+```
+
+The second number is the one that matters. Nothing in either calculation rounds or snaps to an
+integer. Both integrate a smooth function over a closed surface, and an integer comes out. The
+first number makes the second believable, because the routes have nothing in common but the
+d-vector.
+
+## The routes share only the d-vector
+
+| Route | How | What it needs |
+|---|---|---|
+| Quadrature | Berry curvature from exact ∂d/∂k, integrated by nested composite Simpson | derivatives, no spinors |
+| Wilson loop | Berry flux around each plaquette of a k-grid, summed | spinors, no derivatives |
+
+The derivatives come from the tangent functor, so no finite difference and no step size enters.
+
+## Built on the calculus and complex-number crates
+
+This example does not import `deep_causality_quantum`. The quadrature comes from
+`deep_causality_calculus` and the complex arithmetic from `deep_causality_num_complex`.

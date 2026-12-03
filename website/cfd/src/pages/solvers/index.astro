@@ -1,0 +1,209 @@
+---
+/**
+ * /solvers/: the three solver families the library ships, and the defining home of the solver
+ * terms (DEC, quantized tensor train, bond dimension, Rankine-Hugoniot, Park two-temperature).
+ *
+ * Sources: deep_causality_cfd/README.md (solver families), src/types/flow_config/mesh.rs and
+ * body.rs (geometry), Cargo.toml (dependencies), deep_causality_physics
+ * quantities/fluid_dynamics/solenoidal_field.rs, verification baselines, and src/data/boundaries.ts.
+ */
+import PageShell from '../../components/nav/PageShell.astro';
+
+const title = 'Solvers | DeepCausality CFD';
+const description =
+  'Which solver for which problem: a discrete-exterior-calculus incompressible solver, quantized tensor-train compressible marchers and closed-form closures. What each is for, and what each cannot do.';
+
+/** The table that opens the page: problem class, solver family, evidence. */
+const choose = [
+  {
+    problem: 'Incompressible flow on a fixed mesh: cavities, channels, a cylinder wake.',
+    family: 'Discrete exterior calculus solver (DEC)',
+    evidence: [
+      { text: 'Ghia cavity, Re 1000', href: '/validation/#dec-cavity' },
+      { text: 'Cylinder, Re 100', href: '/validation/#dec-cylinder' },
+      { text: 'Graded-mesh manufactured solution, order 2.00', href: '/validation/#dec-graded-mms' },
+    ],
+  },
+  {
+    problem: 'Compressible flow in 1-D to 3-D, including a reentry layer.',
+    family: 'Quantized tensor-train marcher (QTT)',
+    evidence: [
+      { text: 'Sod shock tube, L1 ≤ 0.0274', href: '/validation/#qtt-sod' },
+      { text: 'RAM-C II anchor', href: '/validation/#qtt-ramc' },
+      { text: 'Alignment drives the rank', href: '/boundaries/#alignment' },
+    ],
+  },
+  {
+    problem: 'A stagnation line, relaxation or ionization, with no grid.',
+    family: 'Closed-form closures',
+    evidence: [
+      { text: 'Manufactured solution to machine round-off', href: '/validation/#mms-tgv' },
+      { text: 'Envelope placard example', href: '/examples/flight-envelope-placard/' },
+    ],
+  },
+  {
+    problem: 'A curved shock captured on Cartesian axes at high resolution.',
+    family: 'Not supported',
+    evidence: [{ text: 'Rank grows as √side in 3-D', href: '/boundaries/#sqrt-side' }],
+  },
+  {
+    problem: 'Turbulence at flight Reynolds number, large-eddy simulation.',
+    family: 'Not available; staged on the DEC solver',
+    evidence: [{ text: 'Turbulence is staged', href: '/boundaries/#turbulence' }],
+  },
+];
+
+const families = [
+  {
+    id: 'dec',
+    title: 'DEC solves incompressible flow on a fixed mesh',
+    use: 'Incompressible flow in a box, a channel or around an immersed disk: cavities, Couette and Poiseuille flow, Taylor–Green decay, cylinder wakes.',
+    how: 'Discrete exterior calculus (DEC) writes the flow equations so that the discrete operators obey the same identities as the continuous ones. Velocity lives on the mesh edges. Each step projects the velocity update onto divergence-free fields (a Leray projection), so the divergence stays at round-off: 3.33e-15 against a 1e-6 tolerance on the wake case. The SolenoidalField type has no public constructor and no arithmetic, so a program cannot step an unprojected field by accident.',
+    cannot: 'It solves no compressible flow and has no turbulence model. The validated cases sit at Re 100 to 1600, and the Re 100 cylinder wake is acceptable rather than reference quality at 16 cells per diameter. Two public methods, constrain_edges and with_lift, re-wrap a modified field without re-projecting. The solver calls them on the output of a projection that already pinned those edges. Off that path the caller carries the invariant.',
+    evidence: [
+      { text: 'Ghia cavity, Re 1000', href: '/validation/#dec-cavity' },
+      { text: 'Cylinder, Re 100', href: '/validation/#dec-cylinder' },
+      { text: 'Graded-mesh manufactured solution, order 2.00', href: '/validation/#dec-graded-mms' },
+    ],
+  },
+  {
+    id: 'qtt',
+    title: 'QTT marchers solve compressible flow in compressed storage',
+    use: 'Compressible Euler flow in 1-D, 2-D and 3-D, including a body-fitted variant. The corridor example marches a reentry shock layer this way.',
+    how: 'A quantized tensor train (QTT) stores a field on a 2^L grid as a chain of L small tensors. The bond dimension χ is the width of the links between neighbours. Storage grows as χ²·L, which is logarithmic in the point count while χ stays bounded, and sharp structure costs χ. The rank studies asked whether χ stays bounded and found that coordinate alignment drives it, not sharpness. The compressible carrier acts on that with a shock-fitted inflow strip: it imposes the exact Rankine–Hugoniot state (the jump conditions across a shock) as the boundary of the marched layer, so the layer never captures the shock.',
+    cannot: 'A curved shock captured on Cartesian axes costs 3.1 times dense storage. In 3-D the bond dimension grows as roughly the square root of the side length (χ ≈ 45 at 16³, 135 at 128³). Storage is not runtime: on the incompressible immersed harness, per-step wall clock rose far faster than χ²·L while the bond stayed flat. The 3-D fitted marcher runs more than 3 times over the ten-minute budget at 16³, so the corridor marches a 2-D layer.',
+    evidence: [
+      { text: 'Sod shock tube, L1 ≤ 0.0274', href: '/validation/#qtt-sod' },
+      { text: 'RAM-C II anchor', href: '/validation/#qtt-ramc' },
+      { text: 'Alignment drives the rank', href: '/boundaries/#alignment' },
+    ],
+  },
+  {
+    id: 'closures',
+    title: 'Closed-form closures need no grid',
+    use: 'Stagnation-line, relaxation and ionization problems. A stagnation line with a fitted shock runs entirely on closures.',
+    how: 'Each closure evaluates one point at a time: the exact Rankine–Hugoniot shock jumps, Park two-temperature relaxation (separate translational and vibrational-electron temperatures, with ionization driven at their geometric mean), the finite-rate ionization network from NASA RP-1232, and pointwise Navier–Stokes regime evaluators.',
+    cannot: 'A closure resolves no spatial structure. The corridor’s chemistry is a single-point closure with the electron temperature set equal to the vibrational one, which is worth roughly 2×. Against the RAM-C II flight anchor, the finite-rate network lands 0.22 decades high and the closed-form Park controller lands 1.97 decades low.',
+    evidence: [
+      { text: 'Manufactured solution to machine round-off', href: '/validation/#mms-tgv' },
+      { text: 'Envelope placard example', href: '/examples/flight-envelope-placard/' },
+    ],
+  },
+];
+---
+<PageShell title={title} description={description} path="/solvers/">
+  <header class="doc-head">
+    <p class="eyebrow">Solvers</p>
+    <h1>The solvers underneath</h1>
+    <p class="lede">
+      The library runs three solver families of its own and does not wrap Fluent, SU2 or OpenFOAM.
+      A program picks the family that fits its problem.
+    </p>
+  </header>
+
+  <section class="doc-sec" id="which">
+    <h2>Which solver for which problem?</h2>
+    <div class="table-scroll">
+      <table class="table-stack">
+        <thead>
+          <tr>
+            <th scope="col">Problem</th>
+            <th scope="col">Solver family</th>
+            <th scope="col">Evidence</th>
+          </tr>
+        </thead>
+        <tbody>
+          {choose.map((r) => (
+            <tr>
+              <th scope="row">{r.problem}</th>
+              <td data-label="Solver family">{r.family}</td>
+              <td data-label="Evidence">
+                <ul class="evl">
+                  {r.evidence.map((e) => <li><a href={e.href}>{e.text}</a></li>)}
+                </ul>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p>
+      All three families use the same <code>CfdFlow</code> language and the same scalar type. The
+      config type selects the solver at compile time.
+    </p>
+  </section>
+
+  <section class="doc-sec" id="boundary">
+    <h2>What stays with your own tools?</h2>
+    <div class="callout">
+      <p class="callout-title">What the library does not do</p>
+      <p>
+        It does not wrap Fluent, SU2 or OpenFOAM. It reads no mesh format. It has no Python or C
+        interface. Its <code>Cargo.toml</code> declares no runtime dependency outside the DeepCausality
+        workspace.
+      </p>
+    </div>
+    <p>
+      Geometry is declared in code: a lattice with uniform spacing (optionally graded along one
+      axis) and one immersed disk or ball, whose cut cells the solver resolves exactly. The
+      library reads and writes two kinds of files: data tables (CSV) and saved run states.
+    </p>
+    <p>
+      Meshing, converged flow at industrial scale, turbulence closures and certification stay with
+      your own tools. The library is built for the coupled loop: what happens where flow,
+      chemistry and navigation meet, under alternative commands, with a record of why.
+    </p>
+  </section>
+
+  {families.map((f) => (
+    <section class="doc-sec" id={f.id}>
+      <h2>{f.title}</h2>
+      <dl class="deflist fam">
+        <div><dt>Use it for</dt><dd>{f.use}</dd></div>
+        <div><dt>How it works</dt><dd>{f.how}</dd></div>
+        <div><dt>It cannot</dt><dd>{f.cannot}</dd></div>
+        <div>
+          <dt>Evidence</dt>
+          <dd>
+            <ul class="evl row">
+              {f.evidence.map((e) => <li><a href={e.href}>{e.text}</a></li>)}
+            </ul>
+          </dd>
+        </div>
+      </dl>
+    </section>
+  ))}
+
+  <section class="doc-sec">
+    <p class="next-links">
+      <a href="/solvers/precision/">Precision as a parameter</a>
+      <a href="/blueprints/pick-a-solver/">How-to: pick a solver</a>
+      <a href="/validation/">Validation</a>
+      <a href="/boundaries/">Limits</a>
+    </p>
+  </section>
+</PageShell>
+
+<style>
+  table { width: 100%; border-collapse: collapse; font-size: var(--t-body-sm); }
+  th, td { text-align: left; vertical-align: top; padding: var(--space-3); border-bottom: 1px solid var(--line-1); }
+  thead th {
+    font-family: var(--font-mono);
+    font-size: var(--t-eyebrow);
+    letter-spacing: var(--ls-eyebrow);
+    text-transform: uppercase;
+    color: var(--fg-2);
+    font-weight: 400;
+    white-space: nowrap;
+  }
+  tbody th { font-weight: var(--fw-heading); min-width: 14rem; }
+  tbody td { color: var(--fg-1); }
+  tbody tr:last-child th, tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover { background: color-mix(in srgb, var(--accent) 5%, transparent); }
+
+  .evl { list-style: none; margin: 0; padding: 0; }
+  .evl li { margin: 0; }
+  .evl.row { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
+
+  .doc-sec > .fam { max-width: calc(var(--w-label) + var(--space-5) + var(--measure)); }
+</style>

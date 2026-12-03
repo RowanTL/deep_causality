@@ -21,6 +21,58 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.11.0](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality_data_structures-v0.10.21...deep_causality_data_structures-v0.11.0) - 2026-09-29
+
+### Added
+
+- *(deep_causality_data_structures)* no-std builds on core alone; Vec storage requires alloc
+
+### Other
+
+- *(rand)* release deep_causality_rand 0.3.0" manually
+- link-check the core-level crates; README_NO_STD for 11 core crates
+
+## [0.10.21](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality_data_structures-v0.10.20...deep_causality_data_structures-v0.10.21) - 2026-09-29
+
+### Fixed
+
+- *(deep_causality_physics)* build under no_std; gate topology behind a feature ([#816](https://github.com/deepcausality-rs/deep_causality/pull/816))
+
+## [0.10.20](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality_data_structures-v0.10.19...deep_causality_data_structures-v0.10.20) - 2026-09-25
+
+### Other
+
+- Merge remote-tracking branch 'origin/main'
+- Commit message for the exclude change:
+
+## [0.10.19](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality_data_structures-v0.10.18...deep_causality_data_structures-v0.10.19) - 2026-09-23
+
+### Other
+
+- *(deep_causality_context)* restore builds stored extras directly; scope the local-extra rule to container events
+- align READMEs, rustdoc and example comments with the code
+- edit all READMEs for clarity, concision and correctness
+- *(deep_causality_data_structures)* regenerated SBOM.
+
+## [0.10.18](https://github.com/marvin-hansen/deep_causality/compare/deep_causality_data_structures-v0.10.17...deep_causality_data_structures-v0.10.18) - 2026-09-08
+
+### Added
+
+- *(deep_causality_linear)* move the fixed-size dense forms in, and close the C4 adoption
+
+### Fixed
+
+- *(Bazel)* align crate features with cargo's resolution and recover 161 unrun tests
+
+### Other
+
+- *(Cargo)* Updated metadata in all crates.
+- trigger holesale auto-release.
+- *(bazel)* compile the 71 tests Cargo ran and Bazel never saw
+- *(cargo)* hoist every dependency into [workspace.dependencies]
+- *(bazel)* merge test BUILD files and derive deps from Cargo
+- consolidate the mathematics crates under deep_causality_unified_math/
+
 ## [0.10.16](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality_data_structures-v0.10.15...deep_causality_data_structures-v0.10.16) - 2026-07-14
 
 ### Added

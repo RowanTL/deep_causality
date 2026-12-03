@@ -4,9 +4,9 @@
  */
 use deep_causality::utils_test::test_utils::*;
 use deep_causality::{
-    Assumable, ContextuableGraph, Identifiable, Inferable, MonadicCausable, Observable,
-    PropagatingEffect,
+    Assumable, Identifiable, Inferable, MonadicCausable, Observable, PropagatingEffect,
 };
+use deep_causality_context::ContextuableGraph;
 use deep_causality_haft::LogSize;
 
 #[test]
@@ -152,11 +152,11 @@ fn test_uncertain_causaloids() {
     let res = c_ub.evaluate(&PropagatingEffect::pure(0.6));
     let ub = res.value_cloned().unwrap();
     // Point uncertain bool has prob 1.0 if true
-    assert!(ub.to_bool(0.5, 0.95, 0.05, 100).unwrap());
+    assert!(ub.to_bool_from_entropy(0.5, 0.95, 0.05, 100).unwrap());
 
     let res = c_ub.evaluate(&PropagatingEffect::pure(0.5));
     let ub = res.value_cloned().unwrap();
-    assert!(!ub.to_bool(0.5, 0.95, 0.05, 100).unwrap());
+    assert!(!ub.to_bool_from_entropy(0.5, 0.95, 0.05, 100).unwrap());
 
     let c_uf = get_test_causaloid_uncertain_float();
     let res = c_uf.evaluate(&PropagatingEffect::pure(0.6));
@@ -199,7 +199,7 @@ fn test_context_causaloid() {
     let _ctx2 = get_context();
     // Hack context id if possible or create new with different ID? context ID is immutable or private?
     // Context::with_capacity(id, ...)
-    let ctx2 = deep_causality::Context::with_capacity(2, "other", 10);
+    let ctx2 = deep_causality_context::Context::with_capacity(2, "other", 10);
     let c2 = get_test_causaloid_deterministic_with_context(ctx2);
 
     // ID 2 -> should invert

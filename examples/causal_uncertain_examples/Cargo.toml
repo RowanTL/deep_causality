@@ -9,11 +9,12 @@ publish = false
 [lib]
 path = "no_lib.rs"
 
-[dependencies]
-deep_causality_core = { path = "../../deep_causality_core" }
-deep_causality_haft = { path = "../../deep_causality_haft" }
-deep_causality_uncertain = { path = "../../deep_causality_uncertain" }
-
+[dev-dependencies]
+deep_causality_context = { workspace = true }
+deep_causality_core = { workspace = true, features = ["default"] }
+deep_causality_haft = { workspace = true, features = ["default"] }
+deep_causality_num = { workspace = true, features = ["default"] }
+deep_causality_uncertain = { workspace = true, features = ["default"] }
 
 [[example]]
 name = "gps_navigation"

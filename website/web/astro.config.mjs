@@ -8,6 +8,19 @@ import mermaid from 'astro-mermaid';
 export default defineConfig({
   site: 'https://www.deepcausality.com',
   output: 'static',
+
+  // Astro 7.2. Static output with no adapter, so the session runtime is already
+  // tree-shaken; declaring it keeps `Astro.session` undefined by contract rather
+  // than by inference.
+  session: false,
+
+  // Astro 7.2 experimental. Skips re-rendering static pages whose module graph
+  // and `cacheKey` are unchanged since the last build. The cache lives in
+  // `cacheDir` (node_modules/.astro), so it only pays off where that directory
+  // survives between builds.
+  experimental: {
+    incrementalBuild: true,
+  },
   integrations: [
     mermaid({
       theme: 'dark',
@@ -30,6 +43,10 @@ export default defineConfig({
           item.changefreq = 'monthly';
         } else if (path.startsWith('/examples/')) {
           item.priority = 0.6;
+          item.changefreq = 'monthly';
+        } else if (path.startsWith('/projects/')) {
+          // The three sub-projects are the main outbound path from this site.
+          item.priority = 0.7;
           item.changefreq = 'monthly';
         } else {
           item.priority = 0.4;
@@ -58,6 +75,23 @@ export default defineConfig({
       },
       defaultColor: 'dark',
       wrap: true,
+    },
+  },
+  vite: {
+    build: {
+      rolldownOptions: {
+        // Astro 7.3.5 opens every MDX `?astroPropagatedAssets` module with the directive
+        // "use astro:head-inject". Rolldown drops directives it does not know and warns once per
+        // MDX file. Nothing reads that directive: Astro finds those modules by the query flag
+        // (core/head-propagation/boundary.js), so dropping it changes nothing. Only that one
+        // warning is silenced; every other log passes through.
+        onLog(level, log, defaultHandler) {
+          if (log.code === 'MODULE_LEVEL_DIRECTIVE' && log.message.includes('astro:head-inject')) {
+            return;
+          }
+          defaultHandler(level, log);
+        },
+      },
     },
   },
 });

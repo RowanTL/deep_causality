@@ -4,43 +4,35 @@
  */
 
 use deep_causality::*;
+use deep_causality_num::lift;
+use model::{AGE, FloatType, INITIAL_BP, PatientContext};
+use std::error::Error;
 use std::sync::{Arc, RwLock};
 
 mod model;
 
-// Define IDs for different data types within the context
-const AGE_ID: IdentificationValue = 1;
-const INITIAL_BP_ID: IdentificationValue = 2;
-const DRUG_ADMINISTERED_ID: IdentificationValue = 3;
-
 // Define ID for the causaloid
 const DRUG_EFFECT_CAUSALOID_ID: IdentificationValue = 10;
 
-fn main() {
+fn main() -> Result<(), Box<dyn Error>> {
     println!("\n--- CATE Example: Effect of Medication on Blood Pressure for Patients > 65 ---");
 
     // 1. Define the population of patients
-    let patient_population = model::create_patient_population();
+    let patient_population = model::create_patient_population()?;
     println!(
         "Created a population of {} patients.",
         patient_population.len()
     );
 
     // 2. Select the subgroup of interest (patients over 65)
-    let subgroup: Vec<&BaseContext> = patient_population
+    let ages = patient_population
         .iter()
-        .filter(|ctx| {
-            for i in 0..ctx.number_of_nodes() {
-                if let Some(node) = ctx.get_node(i)
-                    && let ContextoidType::Datoid(data_node) = node.vertex_type()
-                    && data_node.id() == AGE_ID
-                    && data_node.get_data() > 65.0
-                {
-                    return true;
-                }
-            }
-            false
-        })
+        .map(|ctx| model::read(ctx, AGE).map(|age| (ctx, age)))
+        .collect::<Result<Vec<_>, _>>()?;
+    let subgroup: Vec<&PatientContext> = ages
+        .into_iter()
+        .filter(|&(_, age)| age > lift::<FloatType>(65.0))
+        .map(|(ctx, _)| ctx)
         .collect();
     println!(
         "Found {} patients in the subgroup (age > 65).",
@@ -48,25 +40,14 @@ fn main() {
     );
 
     // 3. Run parallel counterfactuals for the subgroup
-    let mut ites: Vec<f64> = Vec::new(); // To store Individual Treatment Effects
+    let mut ites: Vec<FloatType> = Vec::new(); // To store Individual Treatment Effects
 
     for patient_context in subgroup {
-        let initial_bp = model::get_patient_bp(patient_context).unwrap_or(140.0);
+        let initial_bp = model::read(patient_context, INITIAL_BP)?;
 
         // --- Create Counterfactual Contexts ---
-        let mut treatment_context = patient_context.clone();
-        let drug_datoid = Contextoid::new(
-            DRUG_ADMINISTERED_ID,
-            ContextoidType::Datoid(Data::new(DRUG_ADMINISTERED_ID, 1.0)), // drug_administered = true
-        );
-        treatment_context.add_node(drug_datoid).unwrap();
-
-        let mut control_context = patient_context.clone();
-        let no_drug_datoid = Contextoid::new(
-            DRUG_ADMINISTERED_ID,
-            ContextoidType::Datoid(Data::new(DRUG_ADMINISTERED_ID, 0.0)), // drug_administered = false
-        );
-        control_context.add_node(no_drug_datoid).unwrap();
+        let treatment_context = model::arm(patient_context, true)?;
+        let control_context = model::arm(patient_context, false)?;
 
         // --- Instantiate Causaloids for each scenario ---
         // New API: ContextualCausalFn = fn(CausalEffect<I>, S, Option<C>) -> PropagatingProcess<O, S, C>
@@ -86,23 +67,13 @@ fn main() {
 
         // --- Evaluate Potential Outcomes ---
         // The input effect is the patient's initial BP.
-        let input_effect: PropagatingEffect<NumericalValue> = PropagatingEffect::pure(initial_bp);
+        let input_effect: PropagatingEffect<FloatType> = PropagatingEffect::pure(initial_bp);
 
         let y1_res = treatment_causaloid.evaluate(&input_effect);
-        if y1_res.is_err() {
-            eprintln!("Treatment evaluation failed: {:?}", y1_res.error());
-            continue;
-        }
-
-        let y1_effect = y1_res.value_cloned().unwrap_or(0.0);
+        let y1_effect = model::value_of(&y1_res)?;
 
         let y0_res = control_causaloid.evaluate(&input_effect);
-        if y0_res.is_err() {
-            eprintln!("Control evaluation failed: {:?}", y0_res.error());
-            continue;
-        }
-
-        let y0_effect = y0_res.value_cloned().unwrap_or(0.0);
+        let y0_effect = model::value_of(&y0_res)?;
 
         let y1 = initial_bp + y1_effect; // Potential outcome if treated
         let y0 = initial_bp + y0_effect; // Potential outcome if not treated
@@ -114,7 +85,7 @@ fn main() {
 
     // 4. Aggregate and Conclude
     if !ites.is_empty() {
-        let cate: f64 = ites.iter().sum::<f64>() / ites.len() as f64;
+        let cate: FloatType = deep_causality_stats::mean(&ites)?;
         println!("\n--- CATE Calculation Result ---");
         println!(
             "The Conditional Average Treatment Effect (CATE) for patients over 65 is: {:.2}",
@@ -123,4 +94,5 @@ fn main() {
     } else {
         println!("\nNo patients found in the subgroup to calculate CATE.");
     }
+    Ok(())
 }

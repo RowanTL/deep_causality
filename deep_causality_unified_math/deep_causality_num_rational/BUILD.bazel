@@ -1,0 +1,96 @@
+load("@crates//:defs.bzl", "aliases", "all_crate_deps", "lint_config")
+load("@rules_rs//rs:rust_library.bzl", "rust_library")
+load("@rules_rust//rust:defs.bzl", "rust_doc", "rust_doc_test", "rust_test_suite")
+
+rust_library(
+    name = "deep_causality_num_rational",
+    srcs = glob([
+        "src/**",
+    ]),
+    aliases = aliases(),
+    crate_features = [
+        "std",
+    ],
+    crate_root = "src/lib.rs",
+    lint_config = lint_config(),
+    tags = [
+        "math",
+        "rational",
+    ],
+    visibility = ["//visibility:public"],
+    deps = all_crate_deps(normal = True),
+)
+
+rust_doc(
+    name = "doc",
+    crate = ":deep_causality_num_rational",
+    crate_features = [
+        "std",
+    ],
+    tags = ["doc"],
+    visibility = ["//visibility:public"],
+)
+
+rust_doc_test(
+    name = "doc_test",
+    crate = ":deep_causality_num_rational",
+    crate_features = [
+        "std",
+    ],
+    tags = ["doc-test"],
+    visibility = ["//visibility:public"],
+)
+
+rust_test_suite(
+    name = "rational",
+    srcs = glob([
+        "tests/rational/rational_number/*_tests.rs",
+    ]),
+    tags = [
+        "unit-test",
+    ],
+    visibility = ["//visibility:public"],
+    deps = [
+        # Crate to test
+        ":deep_causality_num_rational",
+    ] + all_crate_deps(
+        normal = True,
+        normal_dev = True,
+    ),
+)
+
+rust_test_suite(
+    name = "formalization_lean",
+    srcs = glob([
+        "tests/formalization_lean/*_tests.rs",
+    ]),
+    tags = [
+        "lean-test",
+    ],
+    visibility = ["//visibility:public"],
+    deps = [
+        # Crate to test
+        ":deep_causality_num_rational",
+    ] + all_crate_deps(
+        normal = True,
+        normal_dev = True,
+    ),
+)
+
+rust_test_suite(
+    name = "hom",
+    srcs = glob([
+        "tests/hom/*_tests.rs",
+    ]),
+    tags = [
+        "unit-test",
+    ],
+    visibility = ["//visibility:public"],
+    deps = [
+        # Crate to test
+        ":deep_causality_num_rational",
+    ] + all_crate_deps(
+        normal = True,
+        normal_dev = True,
+    ),
+)

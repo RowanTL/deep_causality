@@ -1,30 +1,37 @@
-load("@rules_rust//rust:defs.bzl", "rust_binary", "rust_doc", "rust_doc_test", "rust_library")
+load("@crates//:defs.bzl", "aliases", "all_crate_deps", "lint_config")
+load("@rules_rs//rs:rust_binary.bzl", "rust_binary")
+load("@rules_rs//rs:rust_library.bzl", "rust_library")
+load("@rules_rs//rs:rust_test.bzl", "rust_test")
+load("@rules_rust//rust:defs.bzl", "rust_doc", "rust_doc_test", "rust_test_suite")
+
+# Bazel does not read Cargo features, so the default set (`std`, `topology`) is listed here once
+# and shared by the library, its docs and its unit tests. `topology` gates BRCD and the DAG sampler.
+CRATE_FEATURES = [
+    "alloc",
+    "std",
+    "topology",
+]
 
 rust_library(
     name = "deep_causality_algorithms",
     srcs = glob([
         "src/**",
     ]),
+    aliases = aliases(),
+    crate_features = CRATE_FEATURES,
     crate_root = "src/lib.rs",
+    lint_config = lint_config(),
     tags = [
         "data_structures",
     ],
     visibility = ["//visibility:public"],
-    deps = [
-        # Internal crates
-        "//deep_causality_data_structures",
-        "//deep_causality_tensor",
-        "//deep_causality_num",
-        "//deep_causality_algebra",
-        "//deep_causality_topology",
-        "//deep_causality_rand",
-        "//deep_causality_par",
-    ],
+    deps = all_crate_deps(normal = True),
 )
 
 rust_doc(
     name = "doc",
     crate = ":deep_causality_algorithms",
+    crate_features = CRATE_FEATURES,
     tags = ["doc"],
     visibility = ["//visibility:public"],
 )
@@ -32,11 +39,31 @@ rust_doc(
 rust_doc_test(
     name = "doc_test",
     crate = ":deep_causality_algorithms",
+    crate_features = CRATE_FEATURES,
     tags = ["doc-test"],
     visibility = ["//visibility:public"],
 )
 
 # Example binaries (Cargo `[[example]]` targets).
+
+# Drives the production Meek closures (`MixedGraph::meek_complete` / `meek_complete_r1_r3`) and
+# BRCD's own configuration enumeration against an independent oracle — the maximally oriented PDAG,
+# computed by enumerating consistent DAG extensions. It carries its own graph type for the oracle
+# only; it states no orientation rule of its own.
+rust_binary(
+    name = "verification_meek_r4",
+    srcs = [
+        "verification/brcd/verification_meek_r4.rs",
+    ],
+    crate_root = "verification/brcd/verification_meek_r4.rs",
+    visibility = ["//visibility:public"],
+    deps = [
+        ":deep_causality_algorithms",
+    ] + all_crate_deps(
+        normal = True,
+        normal_dev = True,
+    ),
+)
 
 rust_binary(
     name = "verification_base",
@@ -48,10 +75,11 @@ rust_binary(
     visibility = ["//visibility:public"],
     deps = [
         ":deep_causality_algorithms",
-        "//deep_causality_rand",
-        "//deep_causality_tensor",
-        "//deep_causality_topology",
-    ],
+    ] + all_crate_deps(
+        normal = True,
+        # Cargo `[[example]]` targets link dev-dependencies.
+        normal_dev = True,
+    ),
 )
 
 rust_binary(
@@ -61,10 +89,11 @@ rust_binary(
     visibility = ["//visibility:public"],
     deps = [
         ":deep_causality_algorithms",
-        "//deep_causality_rand",
-        "//deep_causality_tensor",
-        "//deep_causality_topology",
-    ],
+    ] + all_crate_deps(
+        normal = True,
+        # Cargo `[[example]]` targets link dev-dependencies.
+        normal_dev = True,
+    ),
 )
 
 rust_binary(
@@ -77,10 +106,11 @@ rust_binary(
     visibility = ["//visibility:public"],
     deps = [
         ":deep_causality_algorithms",
-        "//deep_causality_rand",
-        "//deep_causality_tensor",
-        "//deep_causality_topology",
-    ],
+    ] + all_crate_deps(
+        normal = True,
+        # Cargo `[[example]]` targets link dev-dependencies.
+        normal_dev = True,
+    ),
 )
 
 rust_binary(
@@ -93,9 +123,11 @@ rust_binary(
     visibility = ["//visibility:public"],
     deps = [
         ":deep_causality_algorithms",
-        "//deep_causality_tensor",
-        "//deep_causality_topology",
-    ],
+    ] + all_crate_deps(
+        normal = True,
+        # Cargo `[[example]]` targets link dev-dependencies.
+        normal_dev = True,
+    ),
 )
 
 rust_binary(
@@ -108,9 +140,11 @@ rust_binary(
     visibility = ["//visibility:public"],
     deps = [
         ":deep_causality_algorithms",
-        "//deep_causality_tensor",
-        "//deep_causality_topology",
-    ],
+    ] + all_crate_deps(
+        normal = True,
+        # Cargo `[[example]]` targets link dev-dependencies.
+        normal_dev = True,
+    ),
 )
 
 rust_binary(
@@ -123,9 +157,11 @@ rust_binary(
     visibility = ["//visibility:public"],
     deps = [
         ":deep_causality_algorithms",
-        "//deep_causality_tensor",
-        "//deep_causality_topology",
-    ],
+    ] + all_crate_deps(
+        normal = True,
+        # Cargo `[[example]]` targets link dev-dependencies.
+        normal_dev = True,
+    ),
 )
 
 rust_binary(
@@ -138,7 +174,136 @@ rust_binary(
     visibility = ["//visibility:public"],
     deps = [
         ":deep_causality_algorithms",
-        "//deep_causality_tensor",
-        "//deep_causality_topology",
+    ] + all_crate_deps(
+        normal = True,
+        # Cargo `[[example]]` targets link dev-dependencies.
+        normal_dev = True,
+    ),
+)
+
+# SURD verification. Neither binary needs the `topology` feature.
+rust_binary(
+    name = "verification_surd_reference",
+    srcs = [
+        "verification/surd/common.rs",
+        "verification/surd/verification_surd_reference.rs",
     ],
+    crate_root = "verification/surd/verification_surd_reference.rs",
+    visibility = ["//visibility:public"],
+    deps = [
+        ":deep_causality_algorithms",
+    ] + all_crate_deps(
+        normal = True,
+        # Cargo `[[example]]` targets link dev-dependencies.
+        normal_dev = True,
+    ),
+)
+
+rust_binary(
+    name = "verification_surd_benchmarks",
+    srcs = [
+        "verification/surd/common.rs",
+        "verification/surd/verification_surd_benchmarks.rs",
+    ],
+    crate_root = "verification/surd/verification_surd_benchmarks.rs",
+    visibility = ["//visibility:public"],
+    deps = [
+        ":deep_causality_algorithms",
+    ] + all_crate_deps(
+        normal = True,
+        # Cargo `[[example]]` targets link dev-dependencies.
+        normal_dev = True,
+    ),
+)
+
+rust_test_suite(
+    name = "feature_selection",
+    srcs = glob([
+        "tests/feature_selection/mrmr/*_tests.rs",
+    ]),
+    tags = [
+        "unit-test",
+    ],
+    visibility = ["//visibility:public"],
+    deps = [
+        # Crate to test
+        ":deep_causality_algorithms",
+    ] + all_crate_deps(
+        normal = True,
+        normal_dev = True,
+    ),
+)
+
+rust_test_suite(
+    name = "surd",
+    srcs = glob([
+        "tests/causal_discovery/surd/*_tests.rs",
+    ]),
+    tags = [
+        "unit-test",
+    ],
+    visibility = ["//visibility:public"],
+    deps = [
+        # Crate to test
+        ":deep_causality_algorithms",
+    ] + all_crate_deps(
+        normal = True,
+        normal_dev = True,
+    ),
+)
+
+rust_test_suite(
+    name = "brcd",
+    srcs = glob([
+        "tests/causal_discovery/brcd/*_tests.rs",
+    ]),
+    tags = [
+        "unit-test",
+    ],
+    visibility = ["//visibility:public"],
+    deps = [
+        # Crate to test
+        ":deep_causality_algorithms",
+    ] + all_crate_deps(
+        normal = True,
+        normal_dev = True,
+    ),
+)
+
+rust_test_suite(
+    name = "dag_sampling",
+    srcs = glob([
+        "tests/dag_sampling/*_tests.rs",
+    ]),
+    tags = [
+        "unit-test",
+    ],
+    visibility = ["//visibility:public"],
+    deps = [
+        # Crate to test
+        ":deep_causality_algorithms",
+    ] + all_crate_deps(
+        normal = True,
+        normal_dev = True,
+    ),
+)
+
+# The crate's own in-src `#[cfg(test)]` modules — `surd_utils_tests` and `mrmr_utils_tests`.
+#
+# They exercise `pub(crate)` helpers that the `tests/` tree cannot reach, so they cannot be moved
+# there without widening the public API purely for testing. Without this target they run under
+# `cargo test` and **not** under `bazel test //...`, which is the command this repository treats as
+# authoritative — 27 tests that the canonical run never executed (`unified-math-next` task 5.19).
+rust_test(
+    name = "lib_unit_tests",
+    crate = ":deep_causality_algorithms",
+    crate_features = CRATE_FEATURES,
+    tags = [
+        "unit-test",
+    ],
+    visibility = ["//visibility:public"],
+    deps = all_crate_deps(
+        normal = True,
+        normal_dev = True,
+    ),
 )

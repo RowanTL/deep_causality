@@ -10,10 +10,14 @@ publish = false
 path = "src/lib.rs"
 
 [dependencies]
-deep_causality_core = { path = "../../deep_causality_core" }
-deep_causality_calculus = { path = "../../deep_causality_calculus" }
-deep_causality_haft = { path = "../../deep_causality_haft" }
+deep_causality_core = { workspace = true, features = ["default"] }
+deep_causality_stats = { workspace = true, features = ["default"] }
 
+[dev-dependencies]
+deep_causality_context = { workspace = true }
+deep_causality_num = { workspace = true, features = ["default"] }
+deep_causality_calculus = { workspace = true, features = ["default"] }
+deep_causality_haft = { workspace = true, features = ["default"] }
 
 [[example]]
 name = "counterfactual_treatment_effect"
@@ -34,6 +38,10 @@ path = "counterfactual_cascade_failure/main.rs"
 [[example]]
 name = "counterfactual_resection_intervention"
 path = "counterfactual_resection_intervention/main.rs"
+
+[[example]]
+name = "counterfactual_fast_charge"
+path = "counterfactual_fast_charge/main.rs"
 
 [lints]
 workspace = true

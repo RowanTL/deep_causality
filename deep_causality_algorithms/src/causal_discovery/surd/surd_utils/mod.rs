@@ -2,9 +2,12 @@
  * SPDX-License-Identifier: MIT
  * Copyright (c) 2023 - 2026. The DeepCausality Authors and Contributors. All Rights Reserved.
  */
+use alloc::{string::ToString, vec, vec::Vec};
+use core::cmp::Ordering;
 use deep_causality_algebra::RealField;
+use deep_causality_num::FromPrimitive;
+use deep_causality_stats::{EntropyConfig, StatsError, entropy};
 use deep_causality_tensor::{CausalTensor, CausalTensorError, Tensor};
-use std::cmp::Ordering;
 
 pub(crate) mod surd_utils_cdl;
 #[cfg(test)]
@@ -59,11 +62,20 @@ pub(crate) fn arg_sort_stable<T: RealField>(slice: &[T], tol: T) -> Vec<usize> {
     indices
 }
 
-pub(crate) fn set_difference<T: PartialEq + Clone>(a: &[T], b: &[T]) -> Vec<T> {
-    a.iter()
-        .filter(|&item| !b.contains(item))
-        .cloned()
-        .collect()
+/// Sums out every axis of `p` that is not listed in `keep`.
+///
+/// The kept axes retain their relative order. When `keep` lists every axis the tensor is
+/// returned unchanged; `sum_axes(&[])` would instead sum all elements into a scalar.
+pub(crate) fn marginal<T: RealField + Default>(
+    p: &CausalTensor<T>,
+    keep: &[usize],
+) -> Result<CausalTensor<T>, CausalTensorError> {
+    let axes_to_sum_out: Vec<usize> = (0..p.num_dim()).filter(|ax| !keep.contains(ax)).collect();
+    if axes_to_sum_out.is_empty() {
+        Ok(p.clone())
+    } else {
+        p.sum_axes(&axes_to_sum_out)
+    }
 }
 
 /// Generates all unique combinations of `r` elements from a given `pool`.
@@ -108,7 +120,7 @@ pub(crate) fn combinations<T: Copy>(pool: &[T], r: usize) -> Vec<Vec<T>> {
 ///
 /// The input tensor `p` is assumed to be a joint probability distribution.
 /// This function computes the entropy of the marginal distribution over the specified `axes`.
-pub fn entropy_nvars<T: RealField + Default>(
+pub fn entropy_nvars<T: RealField + FromPrimitive + Default>(
     p: &CausalTensor<T>,
     axes: &[usize],
 ) -> Result<T, CausalTensorError> {
@@ -119,37 +131,22 @@ pub fn entropy_nvars<T: RealField + Default>(
         .filter(|ax| !axes.contains(ax))
         .collect();
 
-    let zero = T::zero();
-
     if axes_to_sum_out.is_empty() {
-        // Optimization: If not summing over any axes, calculate entropy directly on the slice
-        // to avoid cloning the entire tensor.
-        let entropy = p.as_slice().iter().fold(zero, |acc, &prob| {
-            if prob > zero {
-                acc - prob * prob.log2()
-            } else {
-                acc
-            }
-        });
-        Ok(entropy)
+        entropy(p.as_slice(), &EntropyConfig::bits()).map_err(stats_error)
     } else {
-        // Calculate the marginal distribution by summing out the specified axes.
         let marginal = p.sum_axes(&axes_to_sum_out)?;
-        let entropy = marginal.as_slice().iter().fold(zero, |acc, &prob| {
-            if prob > zero {
-                acc - prob * prob.log2()
-            } else {
-                acc
-            }
-        });
-        Ok(entropy)
+        entropy(marginal.as_slice(), &EntropyConfig::bits()).map_err(stats_error)
     }
+}
+
+fn stats_error(error: StatsError) -> CausalTensorError {
+    CausalTensorError::InvalidParameter(error.to_string())
 }
 
 /// Calculates the conditional Shannon entropy H(X | Y).
 ///
 /// Uses the formula: H(X | Y) = H(X, Y) - H(Y).
-pub fn cond_entropy<T: RealField + Default>(
+pub fn cond_entropy<T: RealField + FromPrimitive + Default>(
     p: &CausalTensor<T>,
     target_axes: &[usize],
     cond_axes: &[usize],

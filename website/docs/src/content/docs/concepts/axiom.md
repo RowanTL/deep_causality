@@ -11,7 +11,7 @@ The EPP is an axiomatic, spacetime-agnostic foundation upon which domain-specifi
 
 - Static & dynamic causality processes
 - Markovian & non-Markovian processes
-- Euclidean & non-Euclidean spacetime
+- Classical & relativistic spacetime
 - Deterministic & probabilistic reasoning
 
 ## Unpacking the axiom
@@ -90,13 +90,13 @@ Each recovery is implemented twice. The first carries context, state, and audit 
 
 Causal reasoning rests on a distinction between *seeing* and *doing*. To observe that two quantities move together measures correlation, which cannot separate a cause from a coincidence. An *intervention* settles the matter. It forces a variable to a chosen value, cuts it off from whatever ordinarily sets it, and lets the chain run. Only this isolates one factor as the driver of another, and because the strength of a cause is the size of the change its intervention produces, the same operation measures how strongly causes act and ranks competing ones.
 
-Judea Pearl gave this idea its formal machinery. His *do-operator*, written `do(x)`, together with the surrounding do-calculus, separated doing from seeing inside a rigorous algebra of causation, work for which he received the Turing Award. In the EPP that operator is a single method, `intervene`, applied at any point in a chain. The factual and counterfactual runs share one structure; a single call distinguishes them, and the substitution enters the log.
+Judea Pearl gave this idea its formal machinery. His *do-operator*, written `do(x)`, together with the surrounding do-calculus, separated doing from seeing inside a rigorous algebra of causation, work for which he received the Turing Award. In the EPP that operator is a single method, `alternate_value`, applied at any point in a chain. The factual and counterfactual runs share one structure; a single call distinguishes them, and the substitution enters the log.
 
 ```rust
 use deep_causality::{CausalFlow, PropagatingEffect};
 
 // Chain: blood pressure → wall shear stress → arterial fatigue. The factual run
-// and each counterfactual share one structure; a single .intervene distinguishes
+// and each counterfactual share one structure; a single .alternate_value distinguishes
 // them and records do(...) in the audit log.
 fn run_factual(baseline_bp: f64) -> PropagatingEffect<CycleSummary> {
     CausalFlow::value(baseline_bp)
@@ -169,19 +169,19 @@ Dynamics and control remain fully separate: the model knows nothing of correctio
 
 Classical causal inference rests on statistics, yet it admits uncertainty only at the edges. It estimates a treatment effect and puts a confidence interval around it, while the quantities inside the model stay point estimates: a sensor reads `50.0`, a covariate is one number, a reading is either present or dropped. That breaks in two common cases. When the effect itself is probabilistic, a point estimate discards its shape. And when a value is missing, the missingness usually carries information: the patient who feels worse skips the daily report, and the sensor drops frames under the very vibration it watches. Impute a default for those gaps, and the bias runs the wrong way.
 
-DeepCausality makes uncertainty a [first-class type](/concepts/uncertainty/), after Bornholt and colleagues. `Uncertain<T>` carries a value together with the distribution that produced it; arithmetic and comparison build a computation graph rather than collapsing to a number, and evaluation samples lazily to a requested confidence.
+DeepCausality makes uncertainty a [first-class type](/concepts/uncertainty/), after Bornholt and colleagues. `Uncertain<R>` is a lazy computation graph, generic in its scalar; arithmetic and comparison extend the graph rather than collapsing it to a number, and evaluation samples it to a requested confidence.
 
-`MaybeUncertain<T>` goes one step further, factoring a reading into two questions held apart: a presence probability, carried as an `Uncertain<bool>`, and the distribution the value follows when present. A reading present eighty percent of the time and one present five percent of the time are different objects, and the difference survives: `is_some()` returns the presence distribution itself, not a flag. Given presence, the original distribution remains, ready to sample.
+`MaybeUncertain<R>` goes one step further, factoring a reading into two questions held apart: a presence probability, carried as an `UncertainBool<R>`, and the distribution the value follows when present. A reading present eighty percent of the time and one present five percent of the time are different objects, and the difference survives: `is_some()` returns the presence distribution itself, not a flag. Given presence, the original distribution remains, ready to sample.
 
 ```rust
-use deep_causality_uncertain::{MaybeUncertain, Uncertain};
+use deep_causality_uncertain::{MaybeUncertain, Uncertain, UncertainBool};
 
 // One trial patient's daily pain-reduction reading: reported on ~70% of days,
 // and, when reported, distributed Normal(4.0, 2.5). MaybeUncertain holds both.
 let reading = MaybeUncertain::from_bernoulli_and_uncertain(0.7, Uncertain::normal(4.0, 2.5));
 
 // Presence is itself uncertain: is_some() returns the Bernoulli(0.7), not a flag.
-let present: Uncertain<bool> = reading.is_some();
+let present: UncertainBool<f64> = reading.is_some();
 
 // Commit to a value only when presence clears a confidence bar (here P > 0.5 at
 // 95% confidence). Below it the gate fails and the chain short-circuits, instead
@@ -191,24 +191,24 @@ let score: Uncertain<f64> = reading.lift_to_uncertain(0.5, 0.95, 0.05, 1_000)?;
 
 ```
 classical          → 50.0                       a point
-Uncertain<T>       → Normal(50, 2.5)            a distribution
-MaybeUncertain<T>  → P(present) × distribution  presence and distribution
+Uncertain<R>       → Normal(50, 2.5)            a distribution
+MaybeUncertain<R>  → P(present) × distribution  presence and distribution
 ```
 
-The two channels propagate together. Add two such readings and the values combine as distributions, while the result counts as present only when both are; absence flows through the arithmetic with the right probability. A gate, `lift_to_uncertain`, commits to a plain `Uncertain<T>` only when presence clears a confidence bar. Below it the gate fails, and the chain short-circuits rather than inventing a number, the same way any failed step stops the propagation. The model can therefore distinguish *the value is zero* from *I never observed the value*, and decline to answer when the evidence for presence is too thin.
+The two channels propagate together. Add two such readings and the values combine as distributions, while the result counts as present only when both are; absence flows through the arithmetic with the right probability. A gate, `lift_to_uncertain`, commits to a plain `Uncertain<R>` only when presence clears a confidence bar. Below it the gate fails, and the chain short-circuits rather than inventing a number, the same way any failed step stops the propagation. The model can therefore distinguish *the value is zero* from *I never observed the value*, and decline to answer when the evidence for presence is too thin.
 
 ### 07 — Expressive range: non-Euclidean, relativistic, quantum
 
 The foundational axiom, as implemented in DeepCausality, supports a broad range of expression:
 
 - Markovian & non-Markovian processes
-- Euclidean & non-Euclidean spacetime
+- Classical & relativistic spacetime
 - Static & dynamic causality
 - Deterministic & probabilistic reasoning
 
 The Markovian property enables stateful processes, which cover a broad variety of advanced engineering and physics domains, as demonstrated in the [avionics examples](https://github.com/deepcausality-rs/deep_causality/tree/main/examples/avionics_examples).
 
-Non-Euclidean spacetime representation is common in advanced physics, for example when modeling general relativity for satellite navigation. Combined with the Markovian property, stateful physics simulations across Euclidean and non-Euclidean regimes compose natively, as demonstrated in the [physics example](https://github.com/deepcausality-rs/deep_causality/tree/main/examples/physics_examples).
+Relativistic spacetime representation is common in advanced physics, for example when modeling general relativity for satellite navigation. Combined with the Markovian property, stateful physics simulations across classical and relativistic regimes compose natively, as demonstrated in the [physics example](https://github.com/deepcausality-rs/deep_causality/tree/main/examples/physics_examples).
 
 Static and dynamic causal processes enable the combination of pre-existing background knowledge with current measurements, as demonstrated in the [medicine examples](https://github.com/deepcausality-rs/deep_causality/tree/main/examples/medicine_examples).
 

@@ -12,13 +12,15 @@ const isActive = (href: string) =>
   href === '/' ? pathname === '/' : pathname.startsWith(href);
 
 const nav = [
-  { href: '/why/', label: 'Why' },
+  // Ordered by the questions a cold reader asks: how does it work, how do I try
+  // it, what can I do with it, can I trust it, where does it stop. Six items fit
+  // the rail at 900px. Roadmap, solvers and provenance sit in the footer.
+  { href: '/how-it-works/', label: 'How it works' },
   { href: '/tutorial/', label: 'Tutorial' },
-  { href: '/blueprints/', label: 'Blueprints' },
-  { href: '/validation/', label: 'Validation' },
   { href: '/examples/', label: 'Examples' },
-  { href: '/boundaries/', label: 'Boundaries' },
-  { href: '/roadmap/', label: 'Roadmap' },
+  { href: '/blueprints/', label: 'How-to' },
+  { href: '/validation/', label: 'Validation' },
+  { href: '/boundaries/', label: 'Limits' },
 ];
 ---
 <header class="site-header">

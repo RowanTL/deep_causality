@@ -5,15 +5,15 @@
 use crate::*;
 use deep_causality_haft::LogAddEntry;
 
-use deep_causality_uncertain::{Uncertain, UncertainBool, UncertainF64};
+use crate::{UncertainBool, UncertainF64};
+use deep_causality_context::{BaseContext, Identifiable};
+// The context builders live with the context crate. Re-exported so the sibling test-util modules
+// and the test tree keep reaching them through `test_utils::`, as they did before the split.
+pub use deep_causality_context::utils_test::test_utils::{
+    get_base_context, get_context, get_test_context,
+};
+use deep_causality_uncertain::Uncertain;
 use std::sync::{Arc, RwLock};
-
-pub fn get_context() -> BaseContext {
-    let id = 1;
-    let name = "base context";
-    let capacity = 10; // adjust as needed
-    Context::with_capacity(id, name, capacity)
-}
 
 pub fn get_test_assumption_vec() -> Vec<Assumption> {
     let a1 = get_test_assumption();
@@ -106,9 +106,9 @@ pub fn get_test_causaloid_uncertain_bool() -> BaseCausaloid<f64, UncertainBool> 
         let threshold: NumericalValue = 0.55;
 
         let output = if obs > threshold {
-            Uncertain::<bool>::point(true)
+            UncertainBool::point(true)
         } else {
-            Uncertain::<bool>::point(false)
+            UncertainBool::point(false)
         };
         PropagatingEffect::pure(output)
     }
@@ -170,9 +170,7 @@ pub fn get_test_causaloid_deterministic_with_context(
         context: Option<Arc<RwLock<BaseContext>>>,
     ) -> PropagatingProcess<bool, (), Arc<RwLock<BaseContext>>> {
         if context.is_none() {
-            return PropagatingProcess::from_error(CausalityError(CausalityErrorEnum::Custom(
-                "Context is missing".into(),
-            )));
+            return PropagatingProcess::from_error(CausalityError::MissingContext());
         }
 
         let input_val = obs.into_value().unwrap_or(false);
@@ -216,9 +214,7 @@ pub fn get_test_error_causaloid() -> BaseCausaloid<bool, bool> {
     let description = "tests whether data exceeds threshold of 0.55";
 
     fn causal_fn(_: bool) -> PropagatingEffect<bool> {
-        PropagatingEffect::from_error(CausalityError::new(CausalityErrorEnum::Custom(
-            "Test error".into(),
-        )))
+        PropagatingEffect::from_error(CausalityError::Custom("Test error"))
     }
 
     Causaloid::new(id, causal_fn, description)
@@ -227,31 +223,6 @@ pub fn get_test_error_causaloid() -> BaseCausaloid<bool, bool> {
 // BaseContext is a type alias for a basic context that can be used for testing
 // It matches the type signature of the base causaloid also uses in these tests.
 // See src/types/alias_types/csm_types for definition.
-pub fn get_base_context() -> BaseContext {
-    let id = 1;
-    let name = "base context";
-    let mut context = Context::with_capacity(id, name, 10);
-    assert_eq!(context.size(), 0);
-
-    let root = Root::new(id);
-    let contextoid = Contextoid::new(id, ContextoidType::Root(root));
-    let idx = context.add_node(contextoid).expect("Failed to add node");
-    assert_eq!(idx, 0);
-    assert_eq!(context.size(), 1);
-
-    context
-}
-
-pub fn get_test_context() -> BaseContext {
-    let mut context = Context::with_capacity(1, "Test-Context", 10);
-
-    let id = 1;
-    let root = Root::new(id);
-    let contextoid = Contextoid::new(id, ContextoidType::Root(root));
-    context.add_node(contextoid).expect("Failed to add node");
-
-    context
-}
 
 pub fn get_test_inferable(id: IdentificationValue, inverse: bool) -> Inference {
     let question = "".to_string() as DescriptionValue;
@@ -334,9 +305,7 @@ pub fn get_test_causaloid(id: IdentificationValue) -> BaseCausaloid<f64, bool> {
         if evidence.is_sign_negative() {
             log.add_entry("Observation is negative, returning error.");
             return PropagatingEffect::new(
-                Err(CausalityError::new(CausalityErrorEnum::Custom(
-                    "Observation is negative".into(),
-                ))),
+                Err(CausalityError::Custom("Observation is negative")),
                 (),
                 None,
                 log,
@@ -366,9 +335,7 @@ pub fn get_test_causaloid_num_input_output(id: IdentificationValue) -> BaseCausa
         if evidence.is_sign_negative() {
             log.add_entry("Observation is negative, returning error.");
             return PropagatingEffect::new(
-                Err(CausalityError::new(CausalityErrorEnum::Custom(
-                    "Observation is negative".into(),
-                ))),
+                Err(CausalityError::Custom("Observation is negative")),
                 (),
                 None,
                 log,

@@ -8,13 +8,24 @@
 //! Demonstrates **modular causal composition** via `CausalEffectPropagationProcess`
 //! for General Relativity (GR) spacetime analysis.
 //!
+//! The central body's mass and the observer's radius are the pipeline's context: a `Context` of
+//! `Data` contextoids that every stage reads, deriving `r_s` and `r` from it.
+//!
 //! ## Generic Float Type Support
 //!
-//! This example supports `f32`, `f64`, and `DoubleFloat` by changing the `FloatType`
-//! type alias. All numeric literals are converted using the `flt!` macro.
+//! This example supports `f32`, `f64`, and `Float106` by changing the `FloatType`
+//! type alias. Numeric literals are constants declared once at the working type with
+//! `const_scalar_from_int!` and `const_scalar_from_float!`.
 //!
-use deep_causality_core::{CausalEffectPropagationProcess, CausalFlow, PropagatingEffect};
-use deep_causality_num::{Float, Float106};
+use deep_causality_context::{
+    Context, ContextIndexError, Contextoid, ContextoidId, ContextoidType, ContextuableGraph, Data,
+    NoSpace, NoSpaceTime, NoTime,
+};
+use deep_causality_core::{
+    CausalEffectPropagationProcess, CausalFlow, CausalityError, CausalityErrorEnum,
+    PropagatingEffect, PropagatingProcess,
+};
+use deep_causality_num::{Float, Float106, const_scalar_from_float, const_scalar_from_int};
 use deep_causality_num_dual::Dual;
 use deep_causality_physics::{AdmOps, GrOps, LorentzianMetric};
 use deep_causality_physics::{AdmState, EastCoastMetric, GR, SPEED_OF_LIGHT};
@@ -27,15 +38,37 @@ use std::error::Error;
 
 // Change this to f32 , f64, or Float106 to use different precision
 type FloatType = Float106;
+
+/// Small whole numbers and fractions, declared once at the working type.
+const ZERO: FloatType = const_scalar_from_int!(FloatType, 0);
+const ONE: FloatType = const_scalar_from_int!(FloatType, 1);
+const TWO: FloatType = const_scalar_from_int!(FloatType, 2);
+const QUARTER: FloatType = const_scalar_from_float!(FloatType, 0.25);
+/// One solar mass in kilograms.
+const SOLAR_MASS_KG: FloatType = const_scalar_from_float!(FloatType, 1.989e30);
+/// `K = 48 M^2 / r^6` for Schwarzschild.
+const KRETSCHMANN_COEFFICIENT: FloatType = const_scalar_from_int!(FloatType, 48);
+/// The photon sphere sits at `1.5 r_s` and the ISCO at `3 r_s`.
+const PHOTON_SPHERE_RADII: FloatType = const_scalar_from_float!(FloatType, 1.5);
+const ISCO_RADII: FloatType = const_scalar_from_int!(FloatType, 3);
+/// The speed of light, at the working type.
+const LIGHT_SPEED: FloatType = const_scalar_from_float!(FloatType, SPEED_OF_LIGHT);
+/// Magnitude below which the Ricci scalar and the Hamiltonian constraint count as vacuum.
+const VACUUM_TOLERANCE: FloatType = const_scalar_from_float!(FloatType, 1e-10);
+/// Earth's surface gravity in m/s², the yardstick for the tidal acceleration.
+const EARTH_GRAVITY: FloatType = const_scalar_from_float!(FloatType, 9.8);
 type GRTheory = GR<FloatType>;
 
-/// Macro to convert f64 literals to FloatType
-/// This enables writing `flt!(1.0)` instead of `<FloatType as From<f64>>::from(1.0)`
-macro_rules! float_from_f64 {
-    ($x:expr) => {
-        <FloatType as From<f64>>::from($x)
-    };
-}
+/// The central body and the observer as a context: one `Data` contextoid per world fact. The
+/// stages work in Schwarzschild coordinates, which no context space or spacetime type models, so
+/// the spatial, temporal and spacetime slots are empty.
+type SchwarzschildContext =
+    Context<Data<FloatType>, NoSpace<FloatType>, NoTime, NoSpaceTime<FloatType>>;
+
+/// Contextoid id: mass of the central body, in solar masses.
+const CENTRAL_MASS: ContextoidId = 1;
+/// Contextoid id: observation radius, in Schwarzschild radii.
+const OBSERVATION_RADIUS: ContextoidId = 2;
 
 // =============================================================================
 // MAIN: Pipeline Composition via Causal Monad
@@ -47,18 +80,24 @@ fn main() -> Result<(), Box<dyn Error>> {
     println!("  (Float Type: {})", std::any::type_name::<FloatType>());
     println!("═══════════════════════════════════════════════════════════════\n");
 
+    // The central body and the observer: the context every stage reads.
+    let spacetime = schwarzschild_spacetime()?;
+
     // Composed pipeline using bind_or_error
-    let result = CausalFlow::from(initial_stage_create_schwarzschild())
+    let result = CausalFlow::from(initial_stage_create_schwarzschild(&spacetime))
+        .context(spacetime)
         .bind_or_error(stage_curvature_invariants, "Curvature computation failed")
         .bind_or_error(stage_geodesic_analysis, "Geodesic analysis failed")
         .bind_or_error(stage_adm_formalism, "ADM formalism failed")
         .bind_or_error(stage_event_horizon_detection, "Horizon detection failed")
-        .into_effect();
+        .into_process();
 
-    // Extract and display final result
+    // Extract and display final result; a stage that failed is the error the process exits with.
     print_summary(&result);
-
-    Ok(())
+    match result.error() {
+        Some(error) => Err(error.clone().into()),
+        None => Ok(()),
+    }
 }
 
 // =============================================================================
@@ -70,10 +109,6 @@ fn main() -> Result<(), Box<dyn Error>> {
 pub struct SpaceTimeData {
     /// General Relativity gauge field
     pub gr: Option<GRTheory>,
-    /// Observation radius r
-    pub r: FloatType,
-    /// Schwarzschild radius r_s
-    pub r_s: FloatType,
     /// Kretschmann scalar
     pub kretschmann: FloatType,
     /// Ricci scalar
@@ -87,9 +122,11 @@ pub struct SpaceTimeData {
 /// Custom PropagatingEffect for SpaceTimeData
 type SpaceTimeEffect = PropagatingEffect<SpaceTimeData>;
 
+/// What a stage hands on: its value, with the spacetime context for the next stage.
+type SpaceTimeProcess<T> = PropagatingProcess<T, (), SchwarzschildContext>;
+
 /// Accumulated results from pipeline stages (final output)
 #[derive(Debug, Clone, Default)]
-#[allow(dead_code)]
 struct GRState {
     /// Mass parameter M (in geometric units, G=c=1)
     mass: FloatType,
@@ -123,17 +160,19 @@ struct GRState {
 /// ds² = -(1 - r_s/r)dt² + (1 - r_s/r)^{-1}dr² + r²(dθ² + sin²θ dφ²)
 /// ```
 /// where r_s = 2GM/c² is the Schwarzschild radius.
-fn initial_stage_create_schwarzschild() -> SpaceTimeEffect {
+fn initial_stage_create_schwarzschild(spacetime: &SchwarzschildContext) -> SpaceTimeEffect {
     println!("Stage 1: Create Schwarzschild Spacetime");
     println!("────────────────────────────────────────");
 
-    // Black hole parameters
-    let mass_solar: FloatType = float_from_f64!(10.0); // 10 solar masses
-    let mass_kg: FloatType = mass_solar * float_from_f64!(1.989e30); // kg
-    let r_s: FloatType = GR::schwarzschild_radius(mass_kg); // kg → geometric units
-
-    // Observation point (outside horizon)
-    let r = float_from_f64!(3.0) * r_s; // At 3 Schwarzschild radii
+    // Black hole parameters and the observation point (outside horizon), from the context
+    let mass_solar: FloatType = match read(spacetime, CENTRAL_MASS) {
+        Ok(mass) => mass,
+        Err(e) => return CausalEffectPropagationProcess::from_error(e),
+    };
+    let (r, r_s) = match radii(spacetime) {
+        Ok(radii) => radii,
+        Err(e) => return CausalEffectPropagationProcess::from_error(e),
+    };
 
     println!("  Mass:                {} M☉", mass_solar);
     println!("  Schwarzschild radius: {} m", r_s);
@@ -141,18 +180,32 @@ fn initial_stage_create_schwarzschild() -> SpaceTimeEffect {
 
     // Create manifold for the GR field
     let mut builder = SimplicialComplexBuilder::new(0);
-    builder
-        .add_simplex(Simplex::new(vec![0]))
-        .expect("add simplex");
-    let complex = builder.build().expect("build complex");
+    if let Err(e) = builder.add_simplex(Simplex::new(vec![0])) {
+        return CausalEffectPropagationProcess::from_error(custom(format!("add simplex: {e:?}")));
+    }
+    let complex = match builder.build() {
+        Ok(complex) => complex,
+        Err(e) => {
+            return CausalEffectPropagationProcess::from_error(custom(format!(
+                "build complex: {e:?}"
+            )));
+        }
+    };
 
     let num_simplices = complex.total_simplices();
     let data: CausalTensor<FloatType> = CausalTensor::zeros(&[num_simplices]);
-    let base = Manifold::new(complex, data, 0).expect("create manifold");
+    let base = match Manifold::new(complex, data, 0) {
+        Ok(base) => base,
+        Err(e) => {
+            return CausalEffectPropagationProcess::from_error(custom(format!(
+                "create manifold: {e:?}"
+            )));
+        }
+    };
 
     // Construct Schwarzschild metric tensor at radius r
     // g_μν = diag(-(1-r_s/r), (1-r_s/r)^{-1}, r², r²sin²θ)
-    let one = float_from_f64!(1.0);
+    let one = ONE;
     let f = one - r_s / r; // Metric function (the lapse) f(r) = 1 − r_s/r
 
     // The lapse f(r) = 1 − r_s/r; its radial derivative f'(r) = r_s/r² is the gravitational
@@ -175,10 +228,10 @@ fn initial_stage_create_schwarzschild() -> SpaceTimeEffect {
     println!();
 
     // Connection 1-form valued in the so(3,1) Lie algebra: shape [points=1, spacetime=4, lie=6].
-    let connection = CausalTensor::from_vec(vec![float_from_f64!(0.0); 4 * 6], &[1, 4, 6]);
+    let connection = CausalTensor::from_vec(vec![ZERO; 4 * 6], &[1, 4, 6]);
 
     // Precompute curvature in Lie-algebra form [points, 4, 4, 6]
-    let mut fs_data: Vec<FloatType> = vec![float_from_f64!(0.0); 4 * 4 * 6];
+    let mut fs_data: Vec<FloatType> = vec![ZERO; 4 * 4 * 6];
     let riemann_scale = r_s / (r * r * r);
     fs_data[0] = riemann_scale;
     let field_strength = CausalTensor::from_vec(fs_data, &[1, 4, 4, 6]);
@@ -189,16 +242,13 @@ fn initial_stage_create_schwarzschild() -> SpaceTimeEffect {
         Ok(gr) => {
             let data = SpaceTimeData {
                 gr: Some(gr),
-                r,
-                r_s,
                 ..Default::default()
             };
             CausalEffectPropagationProcess::pure(data)
         }
-        Err(e) => {
-            println!("  [ERROR] Failed to create GR field: {:?}", e);
-            CausalEffectPropagationProcess::pure(SpaceTimeData::default())
-        }
+        Err(e) => CausalEffectPropagationProcess::from_error(custom(format!(
+            "failed to create the GR field: {e:?}"
+        ))),
     }
 }
 
@@ -211,34 +261,40 @@ fn initial_stage_create_schwarzschild() -> SpaceTimeEffect {
 /// # Physics
 /// - Kretschmann scalar: K = R_μνρσ R^μνρσ = 48M²/r⁶ (for Schwarzschild)
 /// - Ricci scalar: R = 0 (vacuum spacetime)
-fn stage_curvature_invariants(mut input: SpaceTimeData, _: (), _: Option<()>) -> SpaceTimeEffect {
+fn stage_curvature_invariants(
+    mut input: SpaceTimeData,
+    _: (),
+    spacetime: Option<SchwarzschildContext>,
+) -> SpaceTimeProcess<SpaceTimeData> {
+    let (spacetime, r, r_s) = match stage_radii(spacetime) {
+        Ok(stage) => stage,
+        Err(e) => return PropagatingProcess::from_error(e),
+    };
     println!("Stage 2: Curvature Invariants");
     println!("─────────────────────────────");
 
     if let Some(_gr) = &input.gr {
-        let r = input.r;
-        let r_s = input.r_s;
         // For Schwarzschild spacetime, use the exact analytic expressions:
         // Kretschmann scalar: K = R_μνρσ R^μνρσ = 48 M²/r⁶ = 12 r_s²/r⁶
         // Ricci scalar: R = 0 (vacuum solution)
-        let m = r_s / float_from_f64!(2.0); // M = r_s/2 in geometric units
+        let m = r_s / TWO;
         let r6 = r * r * r * r * r * r;
-        let kretschmann = float_from_f64!(48.0) * m * m / r6;
-        let ricci_scalar: FloatType = float_from_f64!(0.0); // Vacuum solution: R = 0
+        let kretschmann = KRETSCHMANN_COEFFICIENT * m * m / r6;
+        let ricci_scalar: FloatType = ZERO; // Vacuum solution: R = 0
 
         println!("  Kretschmann scalar: K = {} (analytic)", (kretschmann));
         println!("  Ricci scalar:       R = {} (vacuum)", (ricci_scalar));
 
         // Physical interpretation
-        if (ricci_scalar).abs() < 1e-10 {
+        if (ricci_scalar).abs() < VACUUM_TOLERANCE {
             println!("\n  → Vacuum spacetime (T_μν = 0)");
         }
-        if (kretschmann) > 0.0 {
+        if (kretschmann) > ZERO {
             println!("  → Non-flat curvature: spacetime is curved");
         }
 
         // Curvature radius from Kretschmann scalar
-        let curvature_radius = float_from_f64!(1.0) / kretschmann.powf(float_from_f64!(0.25));
+        let curvature_radius = ONE / kretschmann.powf(QUARTER);
         println!(
             "  → Curvature radius: {} m (via K^{{-1/4}})",
             (curvature_radius)
@@ -248,9 +304,9 @@ fn stage_curvature_invariants(mut input: SpaceTimeData, _: (), _: Option<()>) ->
         input.kretschmann = kretschmann;
         input.ricci_scalar = ricci_scalar;
 
-        CausalEffectPropagationProcess::pure(input)
+        proceed(input, spacetime)
     } else {
-        CausalEffectPropagationProcess::pure(input)
+        proceed(input, spacetime)
     }
 }
 
@@ -263,16 +319,22 @@ fn stage_curvature_invariants(mut input: SpaceTimeData, _: (), _: Option<()>) ->
 /// # Physics
 /// - Geodesic deviation: D²ξ^μ/Dτ² = R^μ_νρσ u^ν ξ^ρ u^σ
 /// - Measures how nearby geodesics converge/diverge
-fn stage_geodesic_analysis(mut input: SpaceTimeData, _: (), _: Option<()>) -> SpaceTimeEffect {
+fn stage_geodesic_analysis(
+    mut input: SpaceTimeData,
+    _: (),
+    spacetime: Option<SchwarzschildContext>,
+) -> SpaceTimeProcess<SpaceTimeData> {
+    let (spacetime, r, r_s) = match stage_radii(spacetime) {
+        Ok(stage) => stage,
+        Err(e) => return PropagatingProcess::from_error(e),
+    };
     println!("Stage 3: Geodesic Analysis");
     println!("──────────────────────────");
 
     if let Some(gr) = &input.gr {
-        let r = input.r;
-        let r_s = input.r_s;
         // Static observer 4-velocity: u^μ = (1/√f, 0, 0, 0)
-        let one = float_from_f64!(1.0);
-        let zero = float_from_f64!(0.0);
+        let one = ONE;
+        let zero = ZERO;
         let f = one - r_s / r;
         let u = CausalTensor::from_vec(vec![one / f.sqrt(), zero, zero, zero], &[4]);
 
@@ -286,16 +348,12 @@ fn stage_geodesic_analysis(mut input: SpaceTimeData, _: (), _: Option<()>) -> Sp
                     // Magnitude of acceleration (already in m/s²)
                     d.iter().map(|x| (*x) * (*x)).sum::<FloatType>().sqrt()
                 }
-                Err(_) => {
-                    // Analytic fallback: radial tidal acceleration ~ c² * M/r³
-                    let m = (r_s) / 2.0;
-                    let c = SPEED_OF_LIGHT;
-                    c * c * 2.0 * m / (r * r * r)
-                }
+                Err(e) => return PropagatingProcess::from_error(e.into()),
             };
 
         // Also show the geometric deviation for reference
-        let deviation_geometric = tidal_acceleration / (SPEED_OF_LIGHT * SPEED_OF_LIGHT);
+        let c = LIGHT_SPEED;
+        let deviation_geometric = tidal_acceleration / (c * c);
         println!(
             "  Geodesic deviation:      {} m⁻² (geometric)",
             deviation_geometric
@@ -306,7 +364,7 @@ fn stage_geodesic_analysis(mut input: SpaceTimeData, _: (), _: Option<()>) -> Sp
         );
 
         // Spaghettification distance (where tidal force ~ g)
-        let g = 9.8; // Earth gravity
+        let g = EARTH_GRAVITY;
         if tidal_acceleration > g {
             println!(
                 "  → Tidal force (at 1m) exceeds Earth gravity ({:.1} g)",
@@ -323,9 +381,9 @@ fn stage_geodesic_analysis(mut input: SpaceTimeData, _: (), _: Option<()>) -> Sp
         );
         println!();
 
-        CausalEffectPropagationProcess::pure(input)
+        proceed(input, spacetime)
     } else {
-        CausalEffectPropagationProcess::pure(input)
+        proceed(input, spacetime)
     }
 }
 
@@ -339,14 +397,20 @@ fn stage_geodesic_analysis(mut input: SpaceTimeData, _: (), _: Option<()>) -> Sp
 /// - Splits spacetime into spatial slices Σ_t
 /// - Hamiltonian constraint: H = R + K² - K_ij K^ij = 16πρ
 /// - For vacuum: H = 0
-fn stage_adm_formalism(mut input: SpaceTimeData, _: (), _: Option<()>) -> SpaceTimeEffect {
+fn stage_adm_formalism(
+    mut input: SpaceTimeData,
+    _: (),
+    spacetime: Option<SchwarzschildContext>,
+) -> SpaceTimeProcess<SpaceTimeData> {
+    let (spacetime, r, r_s) = match stage_radii(spacetime) {
+        Ok(stage) => stage,
+        Err(e) => return PropagatingProcess::from_error(e),
+    };
     println!("Stage 4: ADM 3+1 Formalism");
     println!("──────────────────────────");
 
-    let r = input.r;
-    let r_s = input.r_s;
-    let one = float_from_f64!(1.0);
-    let zero = float_from_f64!(0.0);
+    let one = ONE;
+    let zero = ZERO;
     let f = one - r_s / r;
 
     // Spatial 3-metric
@@ -363,12 +427,19 @@ fn stage_adm_formalism(mut input: SpaceTimeData, _: (), _: Option<()>) -> SpaceT
     let beta = CausalTensor::zeros(&[3]);
 
     // ADM state with zero spatial Ricci scalar (vacuum)
-    let adm_state = AdmState::new(gamma, k, alpha.clone(), beta, float_from_f64!(0.0));
+    let adm_state = AdmState::new(gamma, k, alpha.clone(), beta, ZERO);
 
     // Compute Hamiltonian constraint
     let h_constraint = match adm_state.hamiltonian_constraint(None) {
-        Ok(h) => h.as_slice().first().copied().unwrap_or(zero),
-        Err(_) => float_from_f64!(0.0),
+        Ok(h) => match h.as_slice().first() {
+            Some(&h) => h,
+            None => {
+                return PropagatingProcess::from_error(custom(
+                    "the Hamiltonian constraint is empty",
+                ));
+            }
+        },
+        Err(e) => return PropagatingProcess::from_error(e.into()),
     };
 
     println!("  Lapse function α:        {}", (alpha.as_slice()[0]));
@@ -376,21 +447,24 @@ fn stage_adm_formalism(mut input: SpaceTimeData, _: (), _: Option<()>) -> SpaceT
     println!("  Extrinsic curvature K:   0 (static slice)");
     println!("  Hamiltonian constraint:  H = {}", h_constraint);
 
-    if h_constraint.abs() < 1e-10 {
+    if h_constraint.abs() < VACUUM_TOLERANCE {
         println!("\n  → Constraint satisfied (vacuum solution)");
     }
 
     // Compute mean curvature
     let mean_curv = match adm_state.mean_curvature() {
-        Ok(k) => k.as_slice().first().copied().unwrap_or(zero),
-        Err(_) => float_from_f64!(0.0),
+        Ok(k) => match k.as_slice().first() {
+            Some(&k) => k,
+            None => return PropagatingProcess::from_error(custom("the mean curvature is empty")),
+        },
+        Err(e) => return PropagatingProcess::from_error(e.into()),
     };
     println!("  Mean curvature K:        {}", mean_curv);
     println!();
 
     input.h_constraint = h_constraint;
 
-    CausalEffectPropagationProcess::pure(input)
+    proceed(input, spacetime)
 }
 
 // =============================================================================
@@ -406,26 +480,25 @@ fn stage_adm_formalism(mut input: SpaceTimeData, _: (), _: Option<()>) -> SpaceT
 fn stage_event_horizon_detection(
     input: SpaceTimeData,
     _: (),
-    _: Option<()>,
-) -> PropagatingEffect<GRState> {
+    spacetime: Option<SchwarzschildContext>,
+) -> SpaceTimeProcess<GRState> {
+    let (spacetime, r, r_s) = match stage_radii(spacetime) {
+        Ok(stage) => stage,
+        Err(e) => return PropagatingProcess::from_error(e),
+    };
     println!("Stage 5: Horizon Detection");
     println!("──────────────────────────");
 
-    let r = input.r;
-    let r_s = input.r_s;
     let inside_horizon = r < r_s;
-    let in_photon_sphere = r < float_from_f64!(1.5) * r_s;
-    let in_isco = r < float_from_f64!(3.0) * r_s;
+    let in_photon_sphere = r < PHOTON_SPHERE_RADII * r_s;
+    let in_isco = r < ISCO_RADII * r_s;
 
     println!("  Event horizon (r = r_s):     {} m", (r_s));
     println!(
         "  Photon sphere (r = 1.5 r_s): {} m",
-        (float_from_f64!(1.5) * r_s)
+        (PHOTON_SPHERE_RADII * r_s)
     );
-    println!(
-        "  ISCO (r = 3 r_s):            {} m",
-        (float_from_f64!(3.0) * r_s)
-    );
+    println!("  ISCO (r = 3 r_s):            {} m", (ISCO_RADII * r_s));
     println!();
     println!("  Current radius:              {:.6e} m", (r));
     println!("  Inside event horizon:        {}", inside_horizon);
@@ -441,11 +514,11 @@ fn stage_event_horizon_detection(
     }
 
     // Time dilation factor
-    let one = float_from_f64!(1.0);
+    let one = ONE;
     let time_dilation: FloatType = if r > r_s {
         (one - r_s / r).sqrt()
     } else {
-        float_from_f64!(0.0)
+        ZERO
     };
     println!("  Time dilation factor:        {}", (time_dilation));
     println!();
@@ -454,7 +527,7 @@ fn stage_event_horizon_detection(
     let _ = input.gr;
 
     let state = GRState {
-        mass: r_s / float_from_f64!(2.0),
+        mass: r_s / TWO,
         schwarzschild_radius: r_s,
         observation_radius: r,
         kretschmann: input.kretschmann,
@@ -465,7 +538,68 @@ fn stage_event_horizon_detection(
         time_dilation,
     };
 
-    CausalEffectPropagationProcess::pure(state)
+    proceed(state, spacetime)
+}
+
+// =============================================================================
+// CONTEXT: the central body and the observer
+// =============================================================================
+
+/// Builds the spacetime's world facts: each as a `Data` contextoid keyed by its contextoid id.
+fn schwarzschild_spacetime() -> Result<SchwarzschildContext, ContextIndexError> {
+    let facts = [
+        (CENTRAL_MASS, const_scalar_from_int!(FloatType, 10)),
+        (OBSERVATION_RADIUS, const_scalar_from_int!(FloatType, 3)),
+    ];
+
+    let mut spacetime = Context::with_capacity(1, "Schwarzschild black hole", facts.len());
+    for (id, value) in facts {
+        spacetime.add_node(Contextoid::new(
+            id,
+            ContextoidType::Datoid(Data::new(id, value)),
+        ))?;
+    }
+    Ok(spacetime)
+}
+
+/// Reads one world fact out of the spacetime, or the error naming the contextoid id it lacks.
+fn read(spacetime: &SchwarzschildContext, id: ContextoidId) -> Result<FloatType, CausalityError> {
+    spacetime.get_data_by_id(id).ok_or_else(|| {
+        custom(format!(
+            "the spacetime holds no Datoid with contextoid id {id}"
+        ))
+    })
+}
+
+/// The observation radius `r` and the Schwarzschild radius `r_s`, in metres, of the central
+/// body and observer the context holds.
+fn radii(spacetime: &SchwarzschildContext) -> Result<(FloatType, FloatType), CausalityError> {
+    let mass_kg: FloatType = read(spacetime, CENTRAL_MASS)? * SOLAR_MASS_KG;
+    let r_s: FloatType = GR::schwarzschild_radius(mass_kg); // kg → geometric units
+    Ok((read(spacetime, OBSERVATION_RADIUS)? * r_s, r_s))
+}
+
+/// Hands `value` and the spacetime on to the next stage.
+fn proceed<T>(value: T, spacetime: SchwarzschildContext) -> SpaceTimeProcess<T>
+where
+    T: Default + Clone + core::fmt::Debug,
+{
+    PropagatingProcess::with_state(PropagatingEffect::pure(value), (), Some(spacetime))
+}
+
+/// The spacetime the flow carries, with its observation radius `r` and Schwarzschild radius
+/// `r_s`, or the error a stage short-circuits with when the flow carries no spacetime.
+fn stage_radii(
+    spacetime: Option<SchwarzschildContext>,
+) -> Result<(SchwarzschildContext, FloatType, FloatType), CausalityError> {
+    let spacetime = spacetime.ok_or_else(|| custom("the flow carries no spacetime"))?;
+    let (r, r_s) = radii(&spacetime)?;
+    Ok((spacetime, r, r_s))
+}
+
+/// A stage failure, as the pipeline's error.
+fn custom(reason: impl Into<String>) -> CausalityError {
+    CausalityError::new(CausalityErrorEnum::Custom(reason.into()))
 }
 
 // =============================================================================
@@ -473,7 +607,7 @@ fn stage_event_horizon_detection(
 // =============================================================================
 
 /// Prints the final pipeline summary.
-fn print_summary(result: &PropagatingEffect<GRState>) {
+fn print_summary(result: &SpaceTimeProcess<GRState>) {
     println!("═══════════════════════════════════════════════════════════════");
     println!("  Pipeline Summary");
     println!("═══════════════════════════════════════════════════════════════");

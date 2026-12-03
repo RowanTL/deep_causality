@@ -5,6 +5,7 @@
 use crate::PhysicsError;
 use deep_causality_algebra::RealField;
 use deep_causality_multivector::CausalMultiVector;
+use deep_causality_num::FromPrimitive;
 use deep_causality_tensor::CausalTensor;
 use deep_causality_topology::SimplicialManifold;
 
@@ -43,7 +44,7 @@ use deep_causality_topology::SimplicialManifold;
 /// Uses West Coast signature (+---) following particle physics conventions.
 pub trait GaugeEmOps<S>
 where
-    S: RealField + From<f64> + Into<f64>,
+    S: RealField + FromPrimitive + Into<f64>,
 {
     /// Creates a new QED field from electric and magnetic field vectors.
     ///
@@ -182,11 +183,11 @@ where
 
     /// Computes the field strength tensor F_μν from the gauge potential A_μ.
     ///
-    /// # Mathematical Definition (Single Source of Truth via GaugeFieldWitness)
+    /// # Mathematical Definition (Single Source of Truth via GaugeFieldOps)
     /// ```text
     /// F_μν = ∂_μ A_ν - ∂_ν A_μ
     /// ```
-    /// Uses `GaugeFieldWitness::compute_field_strength_abelian()` as the
+    /// Uses `GaugeFieldOps::compute_field_strength_abelian()` as the
     /// canonical implementation for abelian gauge theories.
     ///
     /// # Returns

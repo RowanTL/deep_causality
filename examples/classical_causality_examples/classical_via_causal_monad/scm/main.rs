@@ -6,7 +6,7 @@
 //! # SCM via the Causal Monad
 //!
 //! Pearl's Ladder of Causation on the smoking-tar-cancer chain,
-//! implemented directly on `PropagatingProcess<f64, (), SmokingContext>`
+//! implemented directly on `PropagatingProcess<FloatType, (), SmokingContext>`
 //! using the `Alternatable` family. Each rung uses one operator from the
 //! family:
 //!
@@ -24,53 +24,69 @@
 //! because each rung carries non-trivial CausaloidGraph and Contextoid
 //! scaffolding.
 
-use deep_causality_core::{
-    AlternatableContext, AlternatableValue, CausalEffect, PropagatingEffect, PropagatingProcess,
+use deep_causality_context::{
+    Context, ContextIndexError, Contextoid, ContextoidId, ContextoidType, ContextuableGraph, Data,
+    NoSpace, NoSpaceTime, NoTime,
 };
+use deep_causality_core::{
+    AlternatableContext, AlternatableValue, CausalEffect, CausalityError, PropagatingEffect,
+    PropagatingProcess,
+};
+use deep_causality_num::lift;
+use std::error::Error;
 
-fn main() {
+/// The scalar this example works in. Declared here, per example, so changing the shared alias in
+/// `deep_causality_core` cannot silently reconfigure every example that names one.
+type FloatType = f64;
+
+/// The world one run reasons about: numeric data only, no space and no time.
+type SmokingContext = Context<Data<FloatType>, NoSpace<FloatType>, NoTime, NoSpaceTime<FloatType>>;
+
+/// Contextoid id: current nicotine consumption level.
+const NICOTINE: ContextoidId = 1;
+/// Contextoid id: pre-existing tar level.
+const TAR: ContextoidId = 2;
+/// Contextoid id: the level above which nicotine or tar counts as high.
+const THRESHOLD: ContextoidId = 3;
+
+fn main() -> Result<(), Box<dyn Error>> {
     println!("\n=== SCM via the Causal Monad: Pearl's Ladder on smoking-tar-cancer ===\n");
-    run_rung1_association();
-    run_rung2_intervention();
-    run_rung3_counterfactual();
+    run_rung1_association()?;
+    run_rung2_intervention()?;
+    run_rung3_counterfactual()
 }
 
 // --- Rung 1: Association ---
 
-fn run_rung1_association() {
+fn run_rung1_association() -> Result<(), Box<dyn Error>> {
     println!("--- Rung 1: Association ---");
     println!("Observation: a person has high nicotine consumption (0.8).");
 
-    let world = SmokingContext {
-        nicotine_level: 0.8,
-        tar_level: 0.0,
-    };
+    let world = smoking_world(0.8, 0.0)?;
 
     let final_effect = start(world).bind(stage_has_tar).bind(stage_cancer_risk);
 
-    let cancer_risk = cancer_risk_from(final_effect.value().unwrap());
+    let cancer_risk = cancer_risk_from(&value_of(&final_effect)?);
     println!("Result: high nicotine is associated with cancer risk = {cancer_risk}.");
     assert!(cancer_risk, "Rung 1: expected high cancer risk");
     println!();
+    Ok(())
 }
 
 // --- Rung 2: Intervention ---
 
-fn run_rung2_intervention() {
+fn run_rung2_intervention() -> Result<(), Box<dyn Error>> {
     println!("--- Rung 2: Intervention ---");
     println!("Operator: do(Tar := 0.0). High-nicotine world, tar forced absent mid-chain.");
 
-    let world = SmokingContext {
-        nicotine_level: 0.8,
-        tar_level: 0.0,
-    };
+    let world = smoking_world(0.8, 0.0)?;
 
     let final_effect = start(world)
         .bind(stage_has_tar)
-        .alternate_value(0.0_f64) // do(Tar := 0.0)
+        .alternate_value(lift::<FloatType>(0.0)) // do(Tar := 0.0)
         .bind(stage_cancer_risk);
 
-    let cancer_risk = cancer_risk_from(final_effect.value().unwrap());
+    let cancer_risk = cancer_risk_from(&value_of(&final_effect)?);
     println!("Result: under the intervention, cancer risk = {cancer_risk}.");
     assert!(
         !cancer_risk,
@@ -80,22 +96,18 @@ fn run_rung2_intervention() {
     println!("\nAudit log (intervention run):");
     println!("{}", final_effect.logs());
     println!();
+    Ok(())
 }
 
 // --- Rung 3: Counterfactual ---
 
-fn run_rung3_counterfactual() {
+fn run_rung3_counterfactual() -> Result<(), Box<dyn Error>> {
     println!("--- Rung 3: Counterfactual ---");
     println!("Query: given a smoker with high tar, what if they had not smoked?");
 
-    let factual = SmokingContext {
-        nicotine_level: 0.8,
-        tar_level: 0.8,
-    };
-    let counterfactual = SmokingContext {
-        nicotine_level: 0.1, // they did not smoke
-        tar_level: 0.8,      // but tar is still in the lungs from earlier
-    };
+    let factual = smoking_world(0.8, 0.8)?;
+    // They did not smoke (low nicotine), but tar is still in the lungs from earlier.
+    let counterfactual = smoking_world(0.1, 0.8)?;
 
     let factual_final = start(factual.clone())
         .bind(stage_has_tar)
@@ -106,8 +118,8 @@ fn run_rung3_counterfactual() {
         .bind(stage_has_tar)
         .bind(stage_cancer_risk);
 
-    let f_risk = cancer_risk_from(factual_final.value().unwrap());
-    let cf_risk = cancer_risk_from(counterfactual_final.value().unwrap());
+    let f_risk = cancer_risk_from(&value_of(&factual_final)?);
+    let cf_risk = cancer_risk_from(&value_of(&counterfactual_final)?);
 
     println!("Factual world (nicotine=0.8, tar=0.8):           cancer risk = {f_risk}");
     println!("Counterfactual (nicotine=0.1, tar=0.8 retained): cancer risk = {cf_risk}");
@@ -125,25 +137,55 @@ fn run_rung3_counterfactual() {
     println!("\nAudit log (counterfactual run):");
     println!("{}", counterfactual_final.logs());
     println!();
+    Ok(())
 }
 
 // --- Model: world state, chain seed, and bind stages ---
 
-/// Smoking-tar-cancer world state, carried in the Context channel.
-/// `nicotine_level` is current consumption; `tar_level` is pre-existing
-/// tar already in the lungs from earlier smoking.
-#[derive(Clone, Debug, PartialEq)]
-struct SmokingContext {
-    nicotine_level: f64,
-    tar_level: f64,
+/// Build the world a run reasons against: current nicotine consumption, pre-existing tar and
+/// the level at which either counts, as three `Data` contextoids in one [`SmokingContext`]. The
+/// level is the same in every world.
+fn smoking_world(
+    nicotine_level: FloatType,
+    tar_level: FloatType,
+) -> Result<SmokingContext, ContextIndexError> {
+    let facts = [
+        (NICOTINE, nicotine_level),
+        (TAR, tar_level),
+        (THRESHOLD, 0.6),
+    ];
+    let mut context = Context::with_capacity(1, "smoking world", facts.len());
+    for (id, value) in facts {
+        context.add_node(Contextoid::new(
+            id,
+            ContextoidType::Datoid(Data::new(id, value)),
+        ))?;
+    }
+    Ok(context)
 }
 
-/// Decision threshold for the binary qualifiers.
-const THRESHOLD: f64 = 0.6;
+/// Read the `Data` contextoid with contextoid id `id` out of a smoking world.
+fn read(context: &SmokingContext, id: ContextoidId) -> Result<FloatType, CausalityError> {
+    context
+        .get_data_by_id(id)
+        .ok_or_else(|| CausalityError::ModelError(format!("no Datoid with contextoid id {id}")))
+}
+
+/// The value a finished chain carries, or the error that ended it.
+fn value_of(
+    process: &PropagatingProcess<FloatType, (), SmokingContext>,
+) -> Result<FloatType, CausalityError> {
+    match process.error() {
+        Some(error) => Err(error.clone()),
+        None => process
+            .value_cloned()
+            .ok_or(CausalityError::ValueNotAvailable()),
+    }
+}
 
 /// Build the seed carrier with the given world state.
-fn start(world: SmokingContext) -> PropagatingProcess<f64, (), SmokingContext> {
-    let seed = PropagatingEffect::pure(0.0_f64);
+fn start(world: SmokingContext) -> PropagatingProcess<FloatType, (), SmokingContext> {
+    let seed = PropagatingEffect::pure(lift::<FloatType>(0.0));
     PropagatingProcess::with_state(seed, (), Some(world))
 }
 
@@ -151,16 +193,28 @@ fn start(world: SmokingContext) -> PropagatingProcess<f64, (), SmokingContext> {
 /// or tar has already accumulated. Emits a numeric tar indicator so the
 /// value channel is alternable mid-chain.
 fn stage_has_tar(
-    _value: CausalEffect<f64>,
+    _value: CausalEffect<FloatType>,
     state: (),
     context: Option<SmokingContext>,
-) -> PropagatingProcess<f64, (), SmokingContext> {
-    let ctx = context.expect("SmokingContext must be set before stage 1");
-    let high_nicotine = ctx.nicotine_level > THRESHOLD;
-    let pre_existing_tar = ctx.tar_level > THRESHOLD;
-    let has_tar = high_nicotine || pre_existing_tar;
-    let next = PropagatingEffect::pure(if has_tar { 1.0 } else { 0.0 });
-    PropagatingProcess::with_state(next, state, Some(ctx))
+) -> PropagatingProcess<FloatType, (), SmokingContext> {
+    let Some(ctx) = context else {
+        return PropagatingProcess::from_error(CausalityError::MissingContext());
+    };
+    match has_tar(&ctx) {
+        Ok(has_tar) => {
+            let next = PropagatingEffect::pure(if has_tar { 1.0 } else { 0.0 });
+            PropagatingProcess::with_state(next, state, Some(ctx))
+        }
+        Err(error) => PropagatingProcess::from_error(error),
+    }
+}
+
+/// Whether nicotine or pre-existing tar exceeds the world's threshold.
+fn has_tar(ctx: &SmokingContext) -> Result<bool, CausalityError> {
+    let threshold = read(ctx, THRESHOLD)?;
+    let high_nicotine = read(ctx, NICOTINE)? > threshold;
+    let pre_existing_tar = read(ctx, TAR)? > threshold;
+    Ok(high_nicotine || pre_existing_tar)
 }
 
 /// Stage 2 (`Tar -> Cancer`): cancer risk follows from the tar indicator
@@ -168,18 +222,18 @@ fn stage_has_tar(
 /// is what makes `alternate_value(...)` between the two stages a clean
 /// `do(Tar := x)`.
 fn stage_cancer_risk(
-    value: CausalEffect<f64>,
+    value: CausalEffect<FloatType>,
     state: (),
     context: Option<SmokingContext>,
-) -> PropagatingProcess<f64, (), SmokingContext> {
-    let tar_indicator = value
-        .into_value()
-        .expect("stage_has_tar must produce a numeric tar indicator");
+) -> PropagatingProcess<FloatType, (), SmokingContext> {
+    let Some(tar_indicator) = value.into_value() else {
+        return PropagatingProcess::from_error(CausalityError::ValueNotAvailable());
+    };
     let cancer_risk = tar_indicator > 0.5;
     let next = PropagatingEffect::pure(if cancer_risk { 1.0 } else { 0.0 });
     PropagatingProcess::with_state(next, state, context)
 }
 
-fn cancer_risk_from(value: &f64) -> bool {
+fn cancer_risk_from(value: &FloatType) -> bool {
     *value > 0.5
 }

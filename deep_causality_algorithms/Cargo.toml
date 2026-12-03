@@ -1,15 +1,15 @@
 [package]
 name = "deep_causality_algorithms"
-version = "0.4.2"
+version = "0.6.0"
 edition = { workspace = true }
 rust-version = { workspace = true }
 license = { workspace = true }
-readme = "README.md"
+repository = { workspace = true }
+homepage = { workspace = true }
 
+readme = "README.md"
 description = "Computational causality algorithms and utils used in the DeepCausality project."
 documentation = "https://docs.rs/deep_causality"
-homepage = "https://deepcausality.com/"
-repository = "https://github.com/deepcausality/deep_causality.rs"
 keywords = ["surd", "causal-graph", "causal-reasoning", "algorithms"]
 categories = ["algorithms", "science", "aerospace", "finance", "mathematics"]
 authors = ["Marvin Hansen <marvin.hansen@gmail.com>", ]
@@ -22,43 +22,71 @@ exclude = [
     "MODULE.bazel",
     ".bazelignore",
     ".bazelrc",
-    "tests/**/*",
     "papers/*",
 ]
 
 [dependencies.deep_causality_tensor]
-path = "../deep_causality_tensor"
-version = "0.5"
+workspace = true
 
 [dependencies.deep_causality_num]
-path = "../deep_causality_num"
-version = "0.4"
+workspace = true
 
 [dependencies.deep_causality_algebra]
-path = "../deep_causality_algebra"
-version = "0.2"
+workspace = true
+
+[dependencies.deep_causality_linear]
+workspace = true
+
+[dependencies.deep_causality_stats]
+workspace = true
 
 [dependencies.deep_causality_topology]
-path = "../deep_causality_topology"
-version = "0.7"
-
-[dependencies.deep_causality_rand]
-path = "../deep_causality_rand"
-version = "0.2"
-
-# Feature-conditional thread-safety marker (`MaybeParallel`): vacuous on serial
-# builds, `Send + Sync` when `parallel` is forwarded below. 
-[dependencies.deep_causality_par]
-path = "../deep_causality_par"
-version = "0.1"
-
-[dependencies.rayon]
-version = "1.12"
+workspace = true
 optional = true
 
+[dependencies.deep_causality_rand]
+workspace = true
+
+[dependencies.deep_causality_par]
+workspace = true
+
+[dependencies.rayon]
+workspace = true
+optional = true
 
 [features]
-default = []
+default = ["std", "topology"]
+std = [
+    "alloc",
+    "deep_causality_tensor/std",
+    "deep_causality_num/std",
+    "deep_causality_algebra/std",
+    "deep_causality_linear/std",
+    "deep_causality_stats/std",
+    "deep_causality_rand/std",
+    "deep_causality_par/std",
+]
+alloc = [
+    "deep_causality_tensor/alloc",
+    "deep_causality_linear/alloc",
+    "deep_causality_stats/alloc",
+    "deep_causality_rand/alloc",
+    "deep_causality_par/alloc",
+]
+no-std = [
+    "alloc",
+    "deep_causality_tensor/no-std",
+    "deep_causality_num/no-std",
+    "deep_causality_algebra/no-std",
+    "deep_causality_linear/no-std",
+    "deep_causality_stats/no-std",
+    "deep_causality_rand/no-std",
+    "deep_causality_par/no-std",
+]
+# BRCD and the DAG sampler it draws from, both built on the `MixedGraph` of
+# deep_causality_topology. The topology crate is std-only, so this feature
+# enables `std`. SURD and MRMR do not need it.
+topology = ["std", "dep:deep_causality_topology"]
 # Enables parallel execution (via Rayon) of the SURD decomposition and the BRCD
 # per-candidate ranking loop; forwards `deep_causality_par/parallel` so the shared
 # `MaybeParallel` bound resolves to `Send + Sync`. Disabled by default.
@@ -69,7 +97,7 @@ parallel = ["dep:rayon", "deep_causality_par/parallel"]
 all-features = true
 
 [dev-dependencies]
-criterion = {  version = "0.8" }
+criterion = { workspace = true }
 
 [[bench]]
 name = "mrmr_benchmark"
@@ -78,17 +106,27 @@ harness = false
 [[bench]]
 name = "brcd_benchmark"
 harness = false
+required-features = ["topology"]
 
 [[bench]]
 name = "brcd_benchmark_wide"
 harness = false
+required-features = ["topology"]
 
 # --- BRCD verification examples (run individually) ---
 # Base verification: self-contained synthetic recovery (no Python needed).
 #   cargo run -p deep_causality_algorithms --example verification_base
+# Does omitting Meek's R4 change any orientation BRCD computes? Searches small graphs against
+# the definition of a maximally oriented PDAG rather than against R4 itself.
+[[example]]
+name = "verification_meek_r4"
+path = "verification/brcd/verification_meek_r4.rs"
+required-features = ["topology"]
+
 [[example]]
 name = "verification_base"
 path = "verification/brcd/verification_base.rs"
+required-features = ["topology"]
 
 # Comparison: MAP-config pruning vs full enumeration (accuracy/compute).
 # Exact config counts (2^du vs du+1) plus a controlled-degree clique sweep and a
@@ -97,6 +135,7 @@ path = "verification/brcd/verification_base.rs"
 [[example]]
 name = "brcd_eval_accuracy_compute"
 path = "verification/brcd/brcd_eval_accuracy_compute.rs"
+required-features = ["topology"]
 
 # BOSS structure-learning verification: self-contained structural recovery plus
 # a learned-CPDAG (cpdag=None) end-to-end run on committed Online Boutique data.
@@ -104,6 +143,7 @@ path = "verification/brcd/brcd_eval_accuracy_compute.rs"
 [[example]]
 name = "verification_boss"
 path = "verification/brcd/verification_boss.rs"
+required-features = ["topology"]
 
 # Supplied-CPDAG vs BOSS-learned comparison (illustrates the learned-vs-map gap).
 # Sock Shop completes; Online Boutique's ~50-var / 2100-row cases can be intractable
@@ -113,22 +153,41 @@ path = "verification/brcd/verification_boss.rs"
 [[example]]
 name = "verification_boss_sockshop"
 path = "verification/brcd/verification_boss_sockshop.rs"
+required-features = ["topology"]
 
 [[example]]
 name = "verification_boss_online_boutique"
 path = "verification/brcd/verification_boss_online_boutique.rs"
+required-features = ["topology"]
 
 # Real-world verification (Online Boutique): replays committed Python-derived
 #   cargo run -p deep_causality_algorithms --example verification_online_boutique
 [[example]]
 name = "verification_online_boutique"
 path = "verification/brcd/verification_online_boutique.rs"
+required-features = ["topology"]
 
 # Real-world verification (Sock Shop).
 #   cargo run -p deep_causality_algorithms --example verification_sockshop
 [[example]]
 name = "verification_sockshop"
 path = "verification/brcd/verification_sockshop.rs"
+required-features = ["topology"]
+
+# --- SURD verification examples ---
+# Replays committed joint tables and compares every output with the values captured from the
+# SURD-states reference implementation (https://github.com/ALD-Lab/SURD-states).
+#   cargo run -p deep_causality_algorithms --example verification_surd_reference
+[[example]]
+name = "verification_surd_reference"
+path = "verification/surd/verification_surd_reference.rs"
+
+# Regenerates the paper's two benchmark systems and compares with the values the authors'
+# notebooks print. 5e7 time steps and three 51^4 histograms: run in release mode.
+#   cargo run --release -p deep_causality_algorithms --example verification_surd_benchmarks
+[[example]]
+name = "verification_surd_benchmarks"
+path = "verification/surd/verification_surd_benchmarks.rs"
 
 [lints]
 workspace = true

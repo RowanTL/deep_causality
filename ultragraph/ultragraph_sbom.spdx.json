@@ -1,20 +1,20 @@
 {
   "SPDXID": "SPDXRef-DOCUMENT",
   "creationInfo": {
-    "created": "2026-07-07T22:29:39Z",
+    "created": "2026-09-21T11:51:47Z",
     "creators": [
       "Tool: cargo-sbom-v0.10.0"
     ]
   },
   "dataLicense": "CC0-1.0",
-  "documentNamespace": "https://spdx.org/spdxdocs/ultragraph-a62ccfbd-720a-4423-973a-e7ce6dece7e9",
+  "documentNamespace": "https://spdx.org/spdxdocs/ultragraph-b6c220bc-ea92-4937-9711-3ade3074dff9",
   "files": [
     {
       "SPDXID": "SPDXRef-File-ultragraph",
       "checksums": [
         {
           "algorithm": "SHA1",
-          "checksumValue": "5c3b88158295f2a586b267227fe36c51700f799e"
+          "checksumValue": "3687c53530ccc941f0fc03fad57ba4a4f79b3f18"
         }
       ],
       "fileName": "./Cargo.lock",
@@ -27,14 +27,14 @@
   "name": "ultragraph",
   "packages": [
     {
-      "SPDXID": "SPDXRef-Package-ultragraph-0.9.1",
+      "SPDXID": "SPDXRef-Package-ultragraph-0.9.5",
       "description": "Hypergraph data structure.",
       "downloadLocation": "NONE",
       "homepage": "https://github.com/deepcausality/deep_causality/tree/main/ultragraph",
       "licenseConcluded": "MIT",
       "licenseDeclared": "MIT",
       "name": "ultragraph",
-      "versionInfo": "0.9.1"
+      "versionInfo": "0.9.5"
     }
   ],
   "relationships": [
@@ -44,7 +44,7 @@
       "spdxElementId": "SPDXRef-DOCUMENT"
     },
     {
-      "relatedSpdxElement": "SPDXRef-Package-ultragraph-0.9.1",
+      "relatedSpdxElement": "SPDXRef-Package-ultragraph-0.9.5",
       "relationshipType": "GENERATED_FROM",
       "spdxElementId": "SPDXRef-File-ultragraph"
     }

@@ -13,9 +13,11 @@ use core::fmt::Debug;
 use deep_causality_algebra::RealField;
 use deep_causality_num::FromPrimitive;
 use deep_causality_par::MaybeParallel;
+#[cfg(feature = "topology")]
 use deep_causality_topology::SimplicialManifold;
 
 /// Causal wrapper for [`stats::heat_diffusion_kernel`].
+#[cfg(feature = "topology")]
 pub fn heat_diffusion<R>(
     temp_manifold: &SimplicialManifold<R, R>,
     diffusivity: R,
@@ -79,12 +81,12 @@ where
     }
 }
 
-/// Causal wrapper for [`stats::shannon_entropy_kernel`].
-pub fn shannon_entropy<R>(probs: &CausalTensor<R>) -> PropagatingEffect<R>
+/// Causal wrapper for [`stats::shannon_entropy_bits_kernel`].
+pub fn shannon_entropy_bits<R>(probs: &CausalTensor<R>) -> PropagatingEffect<R>
 where
-    R: RealField + MaybeParallel + core::iter::Sum + Default + Debug,
+    R: RealField + FromPrimitive + MaybeParallel + core::iter::Sum + Default + Debug,
 {
-    match stats::shannon_entropy_kernel(probs) {
+    match stats::shannon_entropy_bits_kernel(probs) {
         Ok(val) => PropagatingEffect::pure(val),
         Err(e) => PropagatingEffect::from_error(CausalityError::from(e)),
     }

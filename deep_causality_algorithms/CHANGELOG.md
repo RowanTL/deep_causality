@@ -7,6 +7,62 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality_algorithms-v0.5.4...deep_causality_algorithms-v0.6.0) - 2026-12-01
+
+### Fixed
+
+- *(deep_causality_algorithms)* [**breaking**] correct SURD-states decomposition and verify against the reference
+
+## [0.5.4](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality_algorithms-v0.5.3...deep_causality_algorithms-v0.5.4) - 2026-09-29
+
+### Other
+
+- link-check the core-level crates; README_NO_STD for 11 core crates
+
+## [0.5.3](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality_algorithms-v0.5.2...deep_causality_algorithms-v0.5.3) - 2026-09-29
+
+### Fixed
+
+- review findings on the no_std checks, mRMR ties and BRCD targets
+- *(deep_causality_physics)* build under no_std; gate topology behind a feature ([#816](https://github.com/deepcausality-rs/deep_causality/pull/816))
+
+### Other
+
+- alloc-only check, std-only list, no_std port of algorithms
+
+## [0.5.2](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality_algorithms-v0.5.1...deep_causality_algorithms-v0.5.2) - 2026-09-25
+
+### Other
+
+- Merge remote-tracking branch 'origin/main'
+- Commit message for the exclude change:
+
+## [0.5.1](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality_algorithms-v0.5.0...deep_causality_algorithms-v0.5.1) - 2026-09-23
+
+### Fixed
+
+- *(deep_causality_algorithms)* Added missing core::error impl to MrmrError for enable proper error propagation.
+
+### Other
+
+- align READMEs, rustdoc and example comments with the code
+- edit all READMEs for clarity, concision and correctness
+- *(deep_causality_algorithm)* regenerated SBOM.
+
+## [0.5.0](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality_algorithms-v0.4.5...deep_causality_algorithms-v0.5.0) - 2026-09-15
+
+### Added
+
+- *(haft)* add the Collectable capability and implement it for the rank-1 witnesses
+
+### Fixed
+
+- *(unified_math)* [**breaking**] replace From<f64> bounds with FromPrimitive, add software-scalar tensor ops
+
+### Other
+
+- *(unified_math)* [**breaking**] move the distributions from rand to stats
+
 ## [0.4.2](https://github.com/deepcausality-rs/deep_causality/compare/deep_causality_algorithms-v0.4.1...deep_causality_algorithms-v0.4.2) - 2026-08-12
 
 ### Added

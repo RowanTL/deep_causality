@@ -9,17 +9,23 @@ publish = false
 [lib]
 path = "no_lib.rs"
 
-[dependencies]
-deep_causality = { path = "../../deep_causality" }
-deep_causality_core = { path = "../../deep_causality_core" }
-deep_causality_calculus = { path = "../../deep_causality_calculus" }
-deep_causality_multivector = { path = "../../deep_causality_multivector" }
-deep_causality_num = { path = "../../deep_causality_num" }
-deep_causality_num_complex = { path = "../../deep_causality_num_complex" }
-deep_causality_algebra = { path = "../../deep_causality_algebra" }
-deep_causality_physics = { path = "../../deep_causality_physics" }
-deep_causality_quantum = { path = "../../deep_causality_quantum" }
-deep_causality_tensor = { path = "../../deep_causality_tensor" }
+[dev-dependencies]
+deep_causality = { workspace = true }
+deep_causality_context = { workspace = true }
+deep_causality_context_store = { workspace = true }
+deep_causality_core = { workspace = true, features = ["default"] }
+deep_causality_calculus = { workspace = true, features = ["default"] }
+deep_causality_multivector = { workspace = true, features = ["default"] }
+deep_causality_num = { workspace = true, features = ["default"] }
+deep_causality_num_complex = { workspace = true, features = ["default"] }
+deep_causality_num_rational = { workspace = true }
+deep_causality_algebra = { workspace = true, features = ["default"] }
+deep_causality_physics = { workspace = true, features = ["default"] }
+deep_causality_haft = { workspace = true, features = ["default"] }
+deep_causality_homology = { workspace = true, features = ["default"] }
+deep_causality_quantum = { workspace = true }
+deep_causality_topology = { workspace = true }
+deep_causality_tensor = { workspace = true, features = ["default"] }
 
 [[example]]
 name = "quantum_counterfactual"
@@ -51,3 +57,39 @@ workspace = true
 [[example]]
 name = "qcm_freeze_check"
 path = "qcm_freeze_check/main.rs"
+
+[[example]]
+name = "qcl_qcm_freeze"
+path = "qcl_examples/qcl_qcm_freeze/main.rs"
+
+[[example]]
+name = "qcl_geometric_qec"
+path = "qcl_examples/qcl_geometric_qec/main.rs"
+
+[[example]]
+name = "qcl_crosstalk"
+path = "qcl_examples/qcl_crosstalk/main.rs"
+
+[[example]]
+name = "qcl_concatenated_code"
+path = "qcl_examples/qcl_concatenated_code/main.rs"
+
+[[example]]
+name = "qcl_code_switching"
+path = "qcl_examples/qcl_code_switching/main.rs"
+
+[[example]]
+name = "qcl_distillation_round"
+path = "qcl_examples/qcl_distillation_round/main.rs"
+
+[[example]]
+name = "qcl_crosstalk_circuits"
+path = "qcl_examples/qcl_crosstalk_circuits/main.rs"
+
+[[example]]
+name = "qcl_gradiometer_crosstalk"
+path = "qcl_examples/qcl_gradiometer_crosstalk/main.rs"
+
+[[example]]
+name = "qcl_gravimeter_systematics"
+path = "qcl_examples/qcl_gravimeter_systematics/main.rs"

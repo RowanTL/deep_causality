@@ -16,16 +16,16 @@ use crate::{
 use deep_causality_algebra::Field;
 use deep_causality_haft::RiemannMap;
 use deep_causality_metric::{EastCoastMetric, LorentzianMetric};
-use deep_causality_num::Float;
+use deep_causality_num::{Float, FromPrimitive, lift};
 use deep_causality_tensor::CausalTensor;
-use deep_causality_topology::GaugeFieldWitness;
+use deep_causality_topology::GaugeFieldOps;
 use deep_causality_topology::{
     CurvatureSymmetry, CurvatureTensor, CurvatureTensorVector, CurvatureTensorWitness, TensorVector,
 };
 
 impl<S> GrOps<S> for GR<S>
 where
-    S: Field + Float + Clone + From<f64> + Into<f64> + Copy + deep_causality_algebra::RealField,
+    S: Field + Float + Clone + FromPrimitive + Into<f64> + Copy + deep_causality_algebra::RealField,
 {
     fn ricci_tensor(&self) -> Result<CausalTensor<S>, PhysicsError> {
         let lie_fs = self.field_strength();
@@ -37,12 +37,7 @@ where
         // Expand Lie-algebra storage [points, 4, 4, 6] to geometric [4, 4, 4, 4]
         let riemann = expand_lie_to_riemann(lie_fs)?;
 
-        let ct = CurvatureTensor::<S, (), (), (), ()>::new(
-            riemann,
-            metric_sig,
-            CurvatureSymmetry::Riemann,
-            dim,
-        );
+        let ct = CurvatureTensor::<S>::new(riemann, metric_sig, CurvatureSymmetry::Riemann, dim);
 
         let ricci_data = ct.ricci_tensor();
         Ok(CausalTensor::from_vec(ricci_data, &[dim, dim]))
@@ -84,12 +79,7 @@ where
         // Expand Lie-algebra storage [points, 4, 4, 6] to geometric [4, 4, 4, 4]
         let riemann = expand_lie_to_riemann(lie_fs)?;
 
-        let ct = CurvatureTensor::<S, (), (), (), ()>::new(
-            riemann,
-            metric_sig,
-            CurvatureSymmetry::Riemann,
-            dim,
-        );
+        let ct = CurvatureTensor::<S>::new(riemann, metric_sig, CurvatureSymmetry::Riemann, dim);
 
         // Use topology's einstein_tensor method
         let einstein_data = ct.einstein_tensor();
@@ -109,12 +99,7 @@ where
         let inv_g = gr_utils::invert_4x4(metric)?;
 
         // Create CurvatureTensor and use topology's kretschmann_scalar_with_metric
-        let ct = CurvatureTensor::<S, (), (), (), ()>::new(
-            riemann,
-            metric_sig,
-            CurvatureSymmetry::Riemann,
-            dim,
-        );
+        let ct = CurvatureTensor::<S>::new(riemann, metric_sig, CurvatureSymmetry::Riemann, dim);
 
         // Use topology method with the precomputed inverse metric
         Ok(ct.kretschmann_scalar_with_metric(&inv_g))
@@ -128,18 +113,15 @@ where
         // Expand Lie storage to geometric for CurvatureTensor
         let riemann = expand_lie_to_riemann(lie_fs)?;
 
-        // Use TensorVector for HKT safety contract
         let u = TensorVector::new(velocity);
         let v = TensorVector::new(separation);
-        let u_w = u.clone();
 
         // Construct CurvatureTensorVector for HKT witness with geometric Riemann
         let ct =
             CurvatureTensorVector::<S>::new(riemann, metric_sig, CurvatureSymmetry::Riemann, dim);
 
-        // Use RiemannMap HKT trait via witness type
         // D^2 ξ / dτ^2 = R(u, ξ)u
-        let result_vector = CurvatureTensorWitness::curvature(ct, u, v, u_w);
+        let result_vector = CurvatureTensorWitness::curvature(&ct, &u, &v, &u);
         Ok(result_vector.into())
     }
 
@@ -178,7 +160,7 @@ where
     fn compute_riemann_from_christoffel(&self) -> CausalTensor<S> {
         // The coupling constant for GR is effectively 1.0
         // (structure constants encode the non-abelian part)
-        GaugeFieldWitness::compute_field_strength_non_abelian(self, S::one())
+        GaugeFieldOps::compute_field_strength_non_abelian(self, S::one())
     }
 
     fn momentum_constraint_field(
@@ -351,8 +333,8 @@ where
             if !neighbors.is_empty() {
                 for n_idx in &neighbors {
                     let gamma_n = extract_spatial_metric(*n_idx);
-                    let weight = S::one() / <S as From<f64>>::from(neighbors.len() as f64);
-                    let half = <S as From<f64>>::from(0.5);
+                    let weight = S::one() / lift::<S>(neighbors.len() as f64);
+                    let half = lift::<S>(0.5);
 
                     for k in 0..3 {
                         for i in 0..3 {
@@ -414,7 +396,7 @@ where
                         }
                     }
 
-                    let weight = S::one() / <S as From<f64>>::from(neighbors.len() as f64);
+                    let weight = S::one() / lift::<S>(neighbors.len() as f64);
                     for i in 0..3 {
                         for j in 0..3 {
                             partial_div[i] += (t_n[j][i] - t_tensor[j][i]) * weight;
@@ -437,7 +419,7 @@ where
             // -------------------------------------------------------------------------
             // 4. ASSEMBLE MOMENTUM CONSTRAINT
             // -------------------------------------------------------------------------
-            let eight_pi = <S as From<f64>>::from(8.0 * std::f64::consts::PI);
+            let eight_pi = lift::<S>(8.0 * std::f64::consts::PI);
 
             for i in 0..3 {
                 let j_i = match matter_momentum {

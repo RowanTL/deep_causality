@@ -1,0 +1,168 @@
+load("@crates//:defs.bzl", "aliases", "all_crate_deps", "lint_config")
+load("@rules_rs//rs:rust_library.bzl", "rust_library")
+load("@rules_rust//rust:defs.bzl", "rust_doc", "rust_doc_test", "rust_test_suite")
+
+# `os-random` matches what a Cargo workspace build resolves to: resolver-2 unifies
+# features across the graph, and `deep_causality_physics` (via `physics_examples`)
+# turns it on. Keeping Bazel on the same feature set is what
+# makes the Lund hadronization kernels reachable from the example binaries.
+rust_library(
+    name = "deep_causality_rand",
+    srcs = glob([
+        "src/**",
+    ]),
+    aliases = aliases(),
+    crate_features = [
+        "alloc",
+        "getrandom",
+        "os-random",
+        "std",
+    ],
+    crate_root = "src/lib.rs",
+    lint_config = lint_config(),
+    tags = [
+        "random_number_utils",
+    ],
+    visibility = ["//visibility:public"],
+    deps = all_crate_deps(normal = True),
+)
+
+rust_doc(
+    name = "doc",
+    crate = ":deep_causality_rand",
+    crate_features = [
+        "alloc",
+        "getrandom",
+        "os-random",
+        "std",
+    ],
+    tags = ["doc"],
+    visibility = ["//visibility:public"],
+)
+
+rust_doc_test(
+    name = "doc_test",
+    crate = ":deep_causality_rand",
+    crate_features = [
+        "alloc",
+        "getrandom",
+        "os-random",
+        "std",
+    ],
+    tags = ["doc-test"],
+    visibility = ["//visibility:public"],
+)
+
+rust_test_suite(
+    name = "errors",
+    srcs = glob([
+        "tests/errors/*_tests.rs",
+    ]),
+    tags = [
+        "unit-test",
+    ],
+    visibility = ["//visibility:public"],
+    deps = [
+        # Crate to test
+        ":deep_causality_rand",
+    ] + all_crate_deps(
+        normal = True,
+        normal_dev = True,
+    ),
+)
+
+rust_test_suite(
+    name = "types_dist",
+    srcs = glob([
+        "tests/types/dist/*/*_tests.rs",
+    ]),
+    tags = [
+        "unit-test",
+    ],
+    visibility = ["//visibility:public"],
+    deps = [
+        # Crate to test
+        ":deep_causality_rand",
+    ] + all_crate_deps(
+        normal = True,
+        normal_dev = True,
+    ),
+)
+
+rust_test_suite(
+    name = "types_misc",
+    srcs = glob([
+        "tests/types/misc/*_tests.rs",
+    ]),
+    tags = [
+        "unit-test",
+    ],
+    visibility = ["//visibility:public"],
+    deps = [
+        # Crate to test
+        ":deep_causality_rand",
+    ] + all_crate_deps(
+        normal = True,
+        normal_dev = True,
+    ),
+)
+
+rust_test_suite(
+    name = "types_rand",
+    srcs = glob([
+        "tests/types/rand/*_tests.rs",
+    ]),
+    # Every case in `os_random_rng_tests.rs` is gated on `os-random`, which the
+    # library above is built with. Without it here the file yields an empty test
+    # binary that reports success.
+    crate_features = [
+        "os-random",
+    ],
+    tags = [
+        "unit-test",
+    ],
+    visibility = ["//visibility:public"],
+    deps = [
+        # Crate to test
+        ":deep_causality_rand",
+    ] + all_crate_deps(
+        normal = True,
+        normal_dev = True,
+    ),
+)
+
+rust_test_suite(
+    name = "utils",
+    srcs = glob([
+        "tests/utils/*_tests.rs",
+    ]),
+    tags = [
+        "unit-test",
+    ],
+    visibility = ["//visibility:public"],
+    deps = [
+        # Crate to test
+        ":deep_causality_rand",
+    ] + all_crate_deps(
+        normal = True,
+        normal_dev = True,
+    ),
+)
+
+rust_test_suite(
+    name = "traits",
+    srcs = glob([
+        "tests/traits/*_tests.rs",
+    ]),
+    tags = [
+        "unit-test",
+    ],
+    visibility = ["//visibility:public"],
+    deps = [
+        # Crate to test
+        ":deep_causality_rand",
+    ] + all_crate_deps(
+        normal = True,
+        normal_dev = True,
+    ),
+)
