@@ -5,6 +5,7 @@
 
 use crate::{EuclideanDomain, SignedInt};
 use core::ops::Div;
+use deep_causality_num::Integer;
 
 mod algebra;
 mod arithmetic;
@@ -289,6 +290,115 @@ impl<T: RationalScalar> Rational<T> {
             Some(r) => r,
             None => panic!("Rational::recip called on zero"),
         }
+    }
+
+    /// Adds two rationals, returning `None` if the sum cannot be computed in `T`.
+    ///
+    /// Follows the same algorithm as `+`, with every step that can overflow checked. `None`
+    /// therefore also covers an intermediate overflow.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use deep_causality_num_rational::Rational;
+    ///
+    /// let half = Rational::new(1_i64, 2);
+    /// assert_eq!(half.checked_add(half), Some(Rational::from_integer(1)));
+    /// assert_eq!(Rational::from_integer(i64::MAX).checked_add(half), None);
+    /// ```
+    #[inline]
+    pub fn checked_add(self, rhs: Self) -> Option<Self> {
+        // Both denominators are positive, so these divisions cannot overflow.
+        let q_lhs = self.num.div_euclid(self.den);
+        let r_lhs = self.num.rem_euclid(self.den);
+        let q_rhs = rhs.num.div_euclid(rhs.den);
+        let r_rhs = rhs.num.rem_euclid(rhs.den);
+
+        let g = self.den.gcd(&rhs.den);
+        let d_reduced = rhs.den / g;
+        let mut frac_num = Integer::checked_add(
+            Integer::checked_mul(r_lhs, d_reduced)?,
+            Integer::checked_mul(r_rhs, self.den / g)?,
+        )?;
+        let frac_den = Integer::checked_mul(self.den, d_reduced)?;
+
+        let mut int_part = Integer::checked_add(q_lhs, q_rhs)?;
+        if frac_num >= frac_den {
+            frac_num = frac_num - frac_den;
+            int_part = Integer::checked_add(int_part, T::one())?;
+        }
+
+        let g_frac = frac_num.gcd(&frac_den);
+        let frac_num = frac_num / g_frac;
+        let frac_den = frac_den / g_frac;
+
+        // The same sign-dependent form as `+`, which keeps the intermediate in range.
+        let num = if int_part < T::zero() {
+            Integer::checked_sub(
+                Integer::checked_mul(int_part + T::one(), frac_den)?,
+                frac_den - frac_num,
+            )?
+        } else {
+            Integer::checked_add(Integer::checked_mul(int_part, frac_den)?, frac_num)?
+        };
+
+        Self::try_reduce(num, frac_den)
+    }
+
+    /// Subtracts `rhs`, returning `None` if the difference cannot be computed in `T`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use deep_causality_num_rational::Rational;
+    ///
+    /// let half = Rational::new(1_i64, 2);
+    /// assert_eq!(half.checked_sub(half), Some(Rational::from_integer(0)));
+    /// assert_eq!(Rational::from_integer(-i64::MAX).checked_sub(half), None);
+    /// ```
+    #[inline]
+    pub fn checked_sub(self, rhs: Self) -> Option<Self> {
+        // Negation is total.
+        self.checked_add(-rhs)
+    }
+
+    /// Multiplies two rationals, returning `None` if the product has no canonical form in `T`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use deep_causality_num_rational::Rational;
+    ///
+    /// let half = Rational::new(1_i64, 2);
+    /// assert_eq!(half.checked_mul(half), Some(Rational::new(1, 4)));
+    /// let max = Rational::from_integer(i64::MAX);
+    /// assert_eq!(max.checked_mul(max), None);
+    /// ```
+    #[inline]
+    pub fn checked_mul(self, rhs: Self) -> Option<Self> {
+        // Cross-cancel before multiplying, as `*` does.
+        let g1 = self.num.gcd(&rhs.den);
+        let g2 = rhs.num.gcd(&self.den);
+        let num = Integer::checked_mul(self.num / g1, rhs.num / g2)?;
+        let den = Integer::checked_mul(self.den / g2, rhs.den / g1)?;
+        Self::try_reduce(num, den)
+    }
+
+    /// Divides by `rhs`, returning `None` if `rhs` is zero or the quotient has no canonical
+    /// form in `T`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use deep_causality_num_rational::Rational;
+    ///
+    /// let half = Rational::new(1_i64, 2);
+    /// assert_eq!(half.checked_div(half), Some(Rational::from_integer(1)));
+    /// assert_eq!(half.checked_div(Rational::from_integer(0)), None);
+    /// ```
+    #[inline]
+    pub fn checked_div(self, rhs: Self) -> Option<Self> {
+        self.checked_mul(rhs.checked_recip()?)
     }
 
     /// Reduces `num/den` to canonical form, panicking if it has none.

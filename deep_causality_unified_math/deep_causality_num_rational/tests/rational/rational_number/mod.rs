@@ -8,6 +8,8 @@ mod algebra_tests;
 #[cfg(test)]
 mod arithmetic_tests;
 #[cfg(test)]
+mod checked_tests;
+#[cfg(test)]
 mod construction_tests;
 #[cfg(test)]
 mod display_tests;
